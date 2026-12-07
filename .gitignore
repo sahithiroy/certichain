@@ -1,0 +1,9 @@
+node_modules/
+.env
+dist/
+blockchain/artifacts/
+blockchain/cache/
+blockchain/typechain-types/
+blockchain/coverage/
+storage-server/uploads/
+mini-blockchain/blockchain.json

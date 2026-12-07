@@ -1,0 +1,22 @@
+{
+  "name": "certichain-blockchain",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smart contract for blockchain-based academic certificate verification",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
+    "benchmark": "hardhat run scripts/benchmark.js"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "dotenv": "^16.4.5",
+    "hardhat": "^2.22.17"
+  },
+  "optionalDependencies": {
+    "@nomicfoundation/edr-win32-x64-msvc": "0.26.0"
+  }
+}
