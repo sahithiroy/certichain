@@ -1,32 +1,38 @@
 import { Link } from "react-router-dom";
+import { homeFor, useAuth } from "../lib/auth";
 
 export default function Home() {
+  const { user } = useAuth();
   return (
     <>
       <section className="hero">
-        <h1>Tamper-proof academic certificates</h1>
+        <h1>Verify academic certificates in seconds</h1>
         <p>
-          Institutions record each certificate's SHA-256 fingerprint on the blockchain. Anyone can check a
-          certificate in seconds. If even one character has changed, the fingerprint won't match.
+          The institution issues each certificate with a QR code and records its fingerprint on a blockchain.
+          Employers scan the QR code or enter the certificate ID to see the official record. No login needed.
         </p>
         <div className="row">
           <Link className="btn" to="/verify">Verify a certificate</Link>
-          <Link className="btn secondary" to="/student">Find my certificates</Link>
+          {user ? (
+            <Link className="btn secondary" to={homeFor(user.role)}>Go to my dashboard</Link>
+          ) : (
+            <Link className="btn secondary" to="/login">Student / staff login</Link>
+          )}
         </div>
       </section>
 
       <section className="grid3">
         <div className="card">
-          <h3>1 · Issue</h3>
-          <p>An authorized faculty member uploads the certificate. Its SHA-256 hash, storage ID and details are written to the smart contract.</p>
+          <h3>1 · Submit and approve</h3>
+          <p className="muted">Faculty submit certificate details and the scanned certificate. A different administrator reviews and approves or rejects each one.</p>
         </div>
         <div className="card">
-          <h3>2 · Share</h3>
-          <p>The student gets a unique certificate ID and a QR code, and can share the certificate with any employer.</p>
+          <h3>2 · Issue</h3>
+          <p className="muted">On approval the system gives the certificate a random ID and adds a QR code to the PDF. It then records the final file's fingerprint on the blockchain.</p>
         </div>
         <div className="card">
           <h3>3 · Verify</h3>
-          <p>The verifier scans the QR code or uploads the file. It is re-hashed and compared on-chain to show <b>Valid</b>, <b>Tampered</b> or <b>Revoked</b>.</p>
+          <p className="muted">Anyone can check the official record and its status. They can also upload a PDF to confirm it is the exact registered file.</p>
         </div>
       </section>
     </>

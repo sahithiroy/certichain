@@ -13,9 +13,12 @@ async function main() {
 
   // 1. Gas cost of issuing / revoking
   const file = crypto.randomBytes(200 * 1024);
-  const tx = await registry.issueCertificate("B-1", sha256(file), "bafy...cid", "21CS001", "Test Student", "B.Tech CSE");
+  const meta = sha256(Buffer.from("metadata"));
+  const tx = await registry.issueCertificate("B-1", sha256(file), meta);
   const issueGas = (await tx.wait()).gasUsed;
-  const rtx = await registry.revokeCertificate("B-1", "test");
+  const stx = await registry.reissueCertificate("B-1", "B-2", sha256(crypto.randomBytes(1024)), meta);
+  const reissueGas = (await stx.wait()).gasUsed;
+  const rtx = await registry.revokeCertificate("B-2");
   const revokeGas = (await rtx.wait()).gasUsed;
 
   // 2. Tamper detection over N certificates
@@ -23,16 +26,16 @@ async function main() {
   let detected = 0, valid = 0;
   for (let i = 0; i < N; i++) {
     const f = crypto.randomBytes(4096);
-    await registry.issueCertificate(`T-${i}`, sha256(f), "", "S", "S", "C");
+    await registry.issueCertificate(`T-${i}`, sha256(f), meta);
     const t = Buffer.from(f);
     t[crypto.randomInt(t.length)] ^= 0x01;
-    if ((await registry.verifyCertificate(`T-${i}`, sha256(t))) === 2n) detected++;
-    if ((await registry.verifyCertificate(`T-${i}`, sha256(f))) === 1n) valid++;
+    if (!(await registry.verify(`T-${i}`, sha256(t)))[1]) detected++;
+    if ((await registry.verify(`T-${i}`, sha256(f)))[1]) valid++;
   }
 
   // 3. Verification latency (read call)
   const t0 = performance.now();
-  for (let i = 0; i < 100; i++) await registry.verifyCertificate(`T-${i}`, sha256(Buffer.from("x")));
+  for (let i = 0; i < 100; i++) await registry.verify(`T-${i}`, sha256(Buffer.from("x")));
   const verifyMs = (performance.now() - t0) / 100;
 
   // 4. SHA-256 time vs file size
@@ -51,8 +54,9 @@ async function main() {
   console.log("\n===== CertiChain Benchmark =====");
   console.table([
     { operation: "issueCertificate", gas: issueGas.toString(), est_usd_mainnet_10gwei: cost(issueGas) },
+    { operation: "reissueCertificate", gas: reissueGas.toString(), est_usd_mainnet_10gwei: cost(reissueGas) },
     { operation: "revokeCertificate", gas: revokeGas.toString(), est_usd_mainnet_10gwei: cost(revokeGas) },
-    { operation: "verifyCertificate (view)", gas: "0 (free read)", est_usd_mainnet_10gwei: "0.00" },
+    { operation: "verify (view)", gas: "0 (free read)", est_usd_mainnet_10gwei: "0.00" },
   ]);
   console.log(`Tamper detection : ${detected}/${N} = ${((detected / N) * 100).toFixed(1)}%`);
   console.log(`Genuine accepted : ${valid}/${N} = ${((valid / N) * 100).toFixed(1)}%`);

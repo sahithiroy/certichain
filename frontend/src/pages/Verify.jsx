@@ -1,94 +1,201 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { getReadContract, STATUS, toCert, errorMessage, isDeployed } from "../lib/chain";
-import { sha256File, fetchStoredFile } from "../lib/storage";
-import CertDetails from "../components/CertDetails";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { api } from "../lib/api";
+import { Alert, ErrorText, fmtDate, fmtDateTime } from "../components/ui";
 
-const RESULT = {
-  Valid: { cls: "valid", icon: "✅", text: "Authentic. This document matches the certificate recorded on the blockchain." },
-  Tampered: { cls: "tampered", icon: "❌", text: "Tampered. This document's fingerprint does NOT match the one on the blockchain." },
-  Revoked: { cls: "revoked", icon: "⚠️", text: "Revoked. The issuer has withdrawn this certificate." },
-  NotFound: { cls: "tampered", icon: "❓", text: "No certificate with this ID exists on the blockchain." },
+const RESULT_UI = {
+  valid: { title: "Valid", tone: "good" },
+  hash_mismatch: { title: "Hash mismatch", tone: "bad" },
+  revoked: { title: "Revoked", tone: "warn" },
+  superseded: { title: "Superseded", tone: "warn" },
+  not_found: { title: "Not found", tone: "neutral" },
+};
+
+const DETAIL_LABELS = {
+  studentName: "Student name",
+  studentId: "Student ID",
+  course: "Course",
+  academicYear: "Academic year",
+  result: "Result",
+  institution: "Issued by",
+  issueDate: "Issue date",
 };
 
 export default function Verify() {
-  const [params, setParams] = useSearchParams();
-  const [certId, setCertId] = useState(params.get("id") || "");
+  const { certId } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const [record, setRecord] = useState(null);
+  const [pdfResult, setPdfResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const lastLookup = useRef(null);
+
+  // Look up the certificate when the page is opened from a QR code, link or typed ID
+  useEffect(() => {
+    setPdfResult(null);
+    if (!certId) { setRecord(null); lastLookup.current = null; return; }
+    const key = certId + params.get("src");
+    if (lastLookup.current === key) return; // React dev mode runs effects twice: avoid a duplicate log entry
+    lastLookup.current = key;
+    const src = ["qr", "link"].includes(params.get("src")) ? params.get("src") : "id";
+    setRecord(null);
+    setLoading(true);
+    setError(null);
+    api(`/api/verify/${encodeURIComponent(certId)}?src=${src}`)
+      .then(setRecord)
+      .catch(setError)
+      .finally(() => setLoading(false));
+  }, [certId, params]);
+
+  return (
+    <div className="verify">
+      <h1>Verify a certificate</h1>
+      <p className="muted lead">
+        Check a certificate against the institution's official record. Scanning the QR code on the certificate
+        brings you straight here.
+      </p>
+
+      {!certId && (
+        <div className="two-col">
+          <IdForm onSubmit={(id) => navigate(`/verify/${encodeURIComponent(id)}`)} />
+          <PdfCheck certId={null} onResult={setPdfResult} title="Or upload a certificate PDF" />
+        </div>
+      )}
+
+      {certId && (
+        <>
+          <div className="row between">
+            <Link to="/verify" className="small">← Check a different certificate</Link>
+          </div>
+          {loading && <p className="muted">Checking the official record…</p>}
+          <ErrorText error={error} />
+          {record && !pdfResult && <ResultCard r={record} />}
+          {pdfResult && <ResultCard r={pdfResult} />}
+          {record && record.result !== "not_found" && (
+            <PdfCheck
+              certId={record.certId}
+              onResult={setPdfResult}
+              title="Also check a PDF file (optional)"
+            />
+          )}
+        </>
+      )}
+
+      {!certId && pdfResult && <ResultCard r={pdfResult} />}
+    </div>
+  );
+}
+
+function IdForm({ onSubmit }) {
+  const [id, setId] = useState("");
+  return (
+    <form className="card" onSubmit={(e) => { e.preventDefault(); if (id.trim()) onSubmit(id.trim()); }}>
+      <h2>Enter certificate ID</h2>
+      <p className="muted small">The ID is printed under the QR code, for example CERT-7F3K-9QXM-2HPA-W4TZ.</p>
+      <label>
+        Certificate ID
+        <input value={id} onChange={(e) => setId(e.target.value)} placeholder="CERT-XXXX-XXXX-XXXX-XXXX" autoComplete="off" />
+      </label>
+      <button className="btn" disabled={!id.trim()}>Verify</button>
+    </form>
+  );
+}
+
+/** Separate, optional upload: compares the file's SHA-256 with the registered original. */
+function PdfCheck({ certId, onResult, title }) {
   const [file, setFile] = useState(null);
-  const [cert, setCert] = useState(null);
-  const [outcome, setOutcome] = useState(null); // { status, computed, source }
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
+  const inputRef = useRef();
 
-  const run = async (id, uploaded) => {
-    setError(""); setOutcome(null); setCert(null);
-    if (!id) return setError("Enter a certificate ID.");
+  const check = async (e) => {
+    e.preventDefault();
+    if (!file) return;
     setBusy(true);
+    setError(null);
     try {
-      const contract = getReadContract();
-      if (!(await contract.exists(id))) return setOutcome({ status: "NotFound" });
-      const c = toCert(await contract.getCertificate(id));
-      setCert(c);
-
-      // Use the uploaded document if given; otherwise re-download the officially stored copy.
-      const blob = uploaded || (await fetchStoredFile(c.storageId));
-      const computed = await sha256File(blob);
-      const status = STATUS[Number(await contract.verifyCertificate(id, computed))];
-      setOutcome({ status, computed, source: uploaded ? `uploaded file "${uploaded.name}"` : "the officially stored copy" });
-    } catch (e) {
-      setError(errorMessage(e));
+      const form = new FormData();
+      form.append("file", file);
+      if (certId) form.append("certId", certId);
+      onResult(await api("/api/verify/pdf", { method: "POST", form }));
+    } catch (err) {
+      setError(err);
     } finally {
       setBusy(false);
     }
   };
 
-  // Opened from a QR code: verify automatically.
-  useEffect(() => {
-    const id = params.get("id");
-    if (id && isDeployed()) run(id, null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const submit = (e) => {
-    e.preventDefault();
-    setParams(certId ? { id: certId.trim() } : {});
-    run(certId.trim(), file);
-  };
-
-  const r = outcome && RESULT[outcome.status];
-
   return (
-    <div className="two-col">
-      <form className="card" onSubmit={submit}>
-        <h2>Verify a certificate</h2>
-        <p className="muted">No wallet or login is needed. Verification is a free read from the blockchain.</p>
-        <label>Certificate ID<input value={certId} onChange={(e) => setCertId(e.target.value)} placeholder="21CS045-483920" /></label>
-        <label>Certificate file you received (optional)
-          <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files[0] || null)} />
-        </label>
-        <p className="muted small">
-          If you upload the file a candidate gave you, that exact document is checked. If you leave it empty, the
-          official copy in storage is checked.
-        </p>
-        <button className="btn" disabled={busy}>{busy ? "Verifying…" : "Verify"}</button>
-        {error && <p className="bad">{error}</p>}
-      </form>
+    <form className="card" onSubmit={check}>
+      <h2>{title}</h2>
+      <p className="muted small">
+        Upload the PDF you received. The system checks whether it is exactly the same file the institution
+        registered. Your file is only used for this check and is not stored.
+      </p>
+      <label>
+        Certificate PDF
+        <input ref={inputRef} type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files[0] || null)} />
+      </label>
+      <ErrorText error={error} />
+      <button className="btn" disabled={!file || busy}>{busy ? "Checking…" : "Compare PDF"}</button>
+    </form>
+  );
+}
 
-      {r && (
-        <div className="card">
-          <div className={`result ${r.cls}`}>
-            <span className="big">{r.icon} {outcome.status}</span>
-            <p>{r.text}</p>
-          </div>
-          {outcome.computed && (
-            <p className="small">
-              Checked {outcome.source}.<br />
-              Computed SHA-256: <code className="hash">{outcome.computed}</code>
-            </p>
-          )}
-          {cert && <CertDetails cert={cert} />}
+function ResultCard({ r }) {
+  const ui = RESULT_UI[r.result] || RESULT_UI.not_found;
+  return (
+    <section className="card result-card" aria-live="polite">
+      <div className={`result ${ui.tone}`}>
+        <div className="big">{ui.title}</div>
+        <p>{r.message}</p>
+        {r.result === "superseded" && r.replacedBy && (
+          <p><Link to={`/verify/${r.replacedBy}`}>View the newer certificate {r.replacedBy} →</Link></p>
+        )}
+      </div>
+
+      {r.warnings?.map((w) => <Alert key={w} kind="warn">{w}</Alert>)}
+
+      {r.certId && (
+        <table className="details">
+          <tbody>
+            <tr><th>Certificate ID</th><td><code>{r.certId}</code></td></tr>
+            {r.officialDetails &&
+              Object.entries(r.officialDetails).map(([k, v]) => (
+                <tr key={k}><th>{DETAIL_LABELS[k] || k}</th><td>{k === "issueDate" ? fmtDate(v) : v}</td></tr>
+              ))}
+            {r.status && <tr><th>Status</th><td className="cap">{r.status}</td></tr>}
+          </tbody>
+        </table>
+      )}
+
+      {r.pdfCheck?.performed && (
+        <div className={`pdf-check ${r.pdfCheck.matches ? "good" : "bad"}`}>
+          <strong>PDF check:</strong>{" "}
+          {r.pdfCheck.matches ? "the uploaded file matches the registered original." : "the uploaded file does not match the registered original."}
+          <details>
+            <summary className="small">Technical details</summary>
+            <p className="small">Uploaded file SHA-256: <code className="hash">{r.pdfCheck.uploadedHash}</code></p>
+            {r.blockchain && <p className="small">Registered SHA-256: <code className="hash">{r.blockchain.registeredPdfHash}</code></p>}
+          </details>
         </div>
       )}
-    </div>
+
+      {r.blockchain && (
+        <details className="chain-info">
+          <summary>Blockchain record</summary>
+          <table className="details">
+            <tbody>
+              <tr><th>Recorded</th><td>{fmtDateTime(r.blockchain.issuedAt)}</td></tr>
+              {r.blockchain.statusChangedAt && <tr><th>Status changed</th><td>{fmtDateTime(r.blockchain.statusChangedAt)}</td></tr>}
+              <tr><th>Issuer account</th><td><code className="hash">{r.blockchain.issuer}</code></td></tr>
+              <tr><th>Registered PDF hash</th><td><code className="hash">{r.blockchain.registeredPdfHash}</code></td></tr>
+            </tbody>
+          </table>
+        </details>
+      )}
+      <p className="muted small">Checked {fmtDateTime(r.checkedAt)}</p>
+    </section>
   );
 }
