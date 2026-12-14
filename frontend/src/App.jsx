@@ -3,6 +3,7 @@ import { RequireRole, useAuth } from "./lib/auth";
 import { Alert } from "./components/ui";
 import Home from "./pages/Home";
 import Verify from "./pages/Verify";
+import Shared from "./pages/Shared";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Account from "./pages/Account";
@@ -14,11 +15,12 @@ import Certificates from "./pages/admin/Certificates";
 import CertificateReview from "./pages/admin/CertificateReview";
 import Users from "./pages/admin/Users";
 import History from "./pages/admin/History";
+import Dashboard from "./pages/admin/Dashboard";
 
 const NAV = {
   student: [["/student", "My certificates"]],
   faculty: [["/faculty", "Submit & track"]],
-  admin: [["/admin", "Approvals", true], ["/admin/certificates", "Certificates"], ["/admin/users", "Users"], ["/admin/history", "History"]],
+  admin: [["/admin/dashboard", "Dashboard"], ["/admin", "Approvals", true], ["/admin/certificates", "Certificates"], ["/admin/users", "Users"], ["/admin/history", "History"]],
 };
 
 export default function App() {
@@ -58,6 +60,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/verify" element={<Verify />} />
           <Route path="/verify/:certId" element={<Verify />} />
+          <Route path="/share/:token" element={<Shared />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/account" element={<RequireRole roles={["student", "faculty", "admin"]}><Account /></RequireRole>} />
@@ -69,6 +72,7 @@ export default function App() {
           <Route path="/admin/certificates/:id" element={<RequireRole roles={["admin"]}><CertificateReview /></RequireRole>} />
           <Route path="/admin/users" element={<RequireRole roles={["admin"]}><Users /></RequireRole>} />
           <Route path="/admin/history" element={<RequireRole roles={["admin"]}><History /></RequireRole>} />
+          <Route path="/admin/dashboard" element={<RequireRole roles={["admin"]}><Dashboard /></RequireRole>} />
           <Route path="*" element={<div className="card narrow center"><h2>Page not found</h2></div>} />
         </Routes>
       </main>

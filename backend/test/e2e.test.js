@@ -34,6 +34,11 @@ const { PDFDocument, StandardFonts } = require("pdf-lib");
 const QRCode = require("qrcode");
 
 const sha256 = (b) => crypto.createHash("sha256").update(b).digest("hex");
+/** Renders page 1 of a PDF and reads the printed QR code from its pixels. */
+async function readQr(pdf) {
+  const { data, width, height } = await require("../src/services/ocr").renderFirstPage(pdf, 2);
+  return require("jsqr")(data, width, height)?.data || null;
+}
 let server, base, db, registry;
 const tokens = {};
 const ids = {};
@@ -273,9 +278,9 @@ describe("Final PDF: QR embedded before hashing", () => {
     assert.ok(keywords.includes(ids.certA));
     assert.ok(keywords.includes(`http://verify.test/verify/${ids.certA}?src=qr`));
     assert.equal(doc.getPageCount(), 1);
-    // the page now has the QR image XObject, which the faculty's original did not
-    const xobjects = doc.getPage(0).node.Resources().lookup(require("pdf-lib").PDFName.of("XObject"));
-    assert.ok(xobjects && xobjects.keys().length >= 1);
+    // the QR printed on the page (read back from the rendered pixels) links to this certificate,
+    // and it is part of the bytes whose hash is on chain
+    assert.equal(await readQr(dl.data), `http://verify.test/verify/${ids.certA}?src=qr`);
 
     // the original upload hashes differently from the final PDF
     assert.notEqual(sha256(await samplePdf()), sha256(dl.data));
@@ -708,5 +713,293 @@ describe("Bulk certificate upload (6.11)", () => {
     assert.equal((await api("POST", "/api/faculty/batches", { token: tokens.faculty1, form })).status, 400);
     assert.equal((await api("GET", `/api/faculty/batches/${ids.batch}`, { token: tokens.faculty2 })).status, 404);
     assert.equal((await api("POST", "/api/faculty/batches", { token: tokens.asha, form: await batchForm([["x.pdf", Buffer.from("%PDF")]]) })).status, 403);
+  });
+});
+
+// ======================= Phase 4: share links, reports, analytics =======================
+
+async function issue(fields, who = "faculty1", approver = "admin1") {
+  const s = await submitAs(who, fields);
+  assert.equal(s.status, 201, JSON.stringify(s.data));
+  const a = await api("POST", `/api/admin/certificates/${s.data.id}/approve`, { token: tokens[approver] });
+  assert.equal(a.status, 200, JSON.stringify(a.data));
+  return { id: s.data.id, certId: a.data.certId };
+}
+const tokenOf = (url) => url.split("/").pop();
+const pdfText = async (buf) => (await require("../src/services/ocr").extract(buf, "application/pdf")).lines.map((l) => l.text).join("\n");
+
+describe("Share links (6.5)", () => {
+  const DS = { ...ASHA, course: "M.Tech Data Science", academicYear: "2025-2027", result: "Distinction (CGPA 9.1)" };
+
+  before(async () => { ids.share = await issue(DS); });
+
+  it("the student chooses the visible details and expiry; the link shows only those", async () => {
+    const r = await api("POST", `/api/student/certificates/${ids.share.certId}/share-links`, {
+      token: tokens.asha, json: { fields: ["result", "studentName"], expiresInDays: 7 },
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.data));
+    assert.match(r.data.url, /^http:\/\/verify\.test\/share\/[A-Za-z0-9_-]{32}$/);
+    assert.deepEqual(r.data.fields, ["studentName", "result"]);
+    const days = (new Date(r.data.expiresAt) - Date.now()) / 86400000;
+    assert.ok(days > 6.9 && days <= 7.01);
+    ids.link = { id: r.data.id, token: tokenOf(r.data.url) };
+
+    const v = await api("GET", `/api/verify/share/${ids.link.token}`); // public: no login
+    assert.equal(v.status, 200);
+    assert.equal(v.data.result, "valid");
+    assert.equal(v.data.method, "link");
+    assert.deepEqual(v.data.officialDetails, { studentName: "Asha Rao", result: "Distinction (CGPA 9.1)" });
+    assert.ok(!JSON.stringify(v.data).includes("M.Tech Data Science")); // course was not chosen
+
+    const [log] = (await db.query("SELECT method, share_link_id FROM verification_logs ORDER BY id DESC LIMIT 1"))[0];
+    assert.deepEqual({ ...log }, { method: "link", share_link_id: ids.link.id });
+    const [[row]] = await db.query("SELECT view_count FROM share_links WHERE id = ?", [ids.link.id]);
+    assert.equal(row.view_count, 1);
+  });
+
+  it("the token is unguessable and is not stored in plain text", async () => {
+    const [[row]] = await db.query("SELECT * FROM share_links WHERE id = ?", [ids.link.id]);
+    assert.notEqual(row.token_hash, ids.link.token);
+    assert.equal(row.token_hash, sha256(ids.link.token));
+    assert.ok(!JSON.stringify(row).includes(ids.link.token));
+    assert.equal((await api("GET", `/api/verify/share/${"A".repeat(32)}`)).status, 404);
+  });
+
+  it("the student sees their links with view counts", async () => {
+    const r = await api("GET", "/api/student/share-links", { token: tokens.asha });
+    const l = r.data.find((x) => x.id === ids.link.id);
+    assert.equal(l.state, "active");
+    assert.equal(l.viewCount, 1);
+    assert.ok(l.lastViewedAt);
+    assert.equal(tokenOf(l.url), ids.link.token); // can copy it again
+    assert.equal((await api("GET", "/api/student/share-links", { token: tokens.ravi })).data.length, 0);
+  });
+
+  it("a PDF uploaded from the share page is compared and keeps the student's choice of details", async () => {
+    const pdf = (await api("GET", `/api/student/certificates/${ids.share.certId}/pdf`, { token: tokens.asha })).data;
+    const form = new FormData();
+    form.append("file", new Blob([pdf], { type: "application/pdf" }), "c.pdf");
+    form.append("shareToken", ids.link.token);
+    const r = await api("POST", "/api/verify/pdf", { form });
+    assert.equal(r.data.result, "valid");
+    assert.equal(r.data.pdfCheck.matches, true);
+    assert.deepEqual(Object.keys(r.data.officialDetails), ["studentName", "result"]);
+  });
+
+  it("checks the request and the owner", async () => {
+    const url = `/api/student/certificates/${ids.share.certId}/share-links`;
+    assert.equal((await api("POST", url, { token: tokens.asha, json: { fields: ["password"], expiresInDays: 7 } })).status, 400);
+    assert.equal((await api("POST", url, { token: tokens.asha, json: { fields: ["course"], expiresInDays: 9999 } })).status, 400);
+    assert.equal((await api("POST", url, { token: tokens.asha, json: { expiresInDays: 7 } })).status, 400);
+    assert.equal((await api("POST", url, { token: tokens.ravi, json: { fields: ["course"], expiresInDays: 7 } })).status, 404);
+    assert.equal((await api("POST", url, { token: tokens.faculty1, json: { fields: ["course"], expiresInDays: 7 } })).status, 403);
+    assert.equal((await api("POST", url, { json: { fields: ["course"], expiresInDays: 7 } })).status, 401);
+    const [[revoked]] = await db.query("SELECT cert_id FROM certificates WHERE student_id = '21CS045' AND status IN ('revoked','superseded') LIMIT 1");
+    assert.ok(revoked, "an earlier test revoked or superseded one of Asha's certificates");
+    const r = await api("POST", `/api/student/certificates/${revoked.cert_id}/share-links`, { token: tokens.asha, json: { fields: ["course"], expiresInDays: 7 } });
+    assert.equal(r.status, 400);
+  });
+
+  it("the student can cancel a link; it then stops working", async () => {
+    assert.equal((await api("POST", `/api/student/share-links/${ids.link.id}/cancel`, { token: tokens.ravi })).status, 404);
+    assert.equal((await api("POST", `/api/student/share-links/${ids.link.id}/cancel`, { token: tokens.asha })).status, 200);
+    const v = await api("GET", `/api/verify/share/${ids.link.token}`);
+    assert.equal(v.status, 410);
+    assert.match(v.data.error, /cancelled/);
+    const form = new FormData();
+    form.append("file", new Blob([await samplePdf()], { type: "application/pdf" }), "c.pdf");
+    form.append("shareToken", ids.link.token);
+    assert.equal((await api("POST", "/api/verify/pdf", { form })).status, 410);
+    const l = (await api("GET", "/api/student/share-links", { token: tokens.asha })).data.find((x) => x.id === ids.link.id);
+    assert.equal(l.state, "cancelled");
+    assert.equal(l.url, null);
+    const [[a]] = await db.query("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'share_link.cancelled'");
+    assert.equal(a.n, 1);
+  });
+
+  it("an expired link stops working", async () => {
+    const r = await api("POST", `/api/student/certificates/${ids.share.certId}/share-links`, { token: tokens.asha, json: { fields: ["course"], expiresInDays: 1 } });
+    await db.query("UPDATE share_links SET expires_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE id = ?", [r.data.id]);
+    const v = await api("GET", `/api/verify/share/${tokenOf(r.data.url)}`);
+    assert.equal(v.status, 410);
+    assert.match(v.data.error, /expired/);
+    const l = (await api("GET", "/api/student/share-links", { token: tokens.asha })).data.find((x) => x.id === r.data.id);
+    assert.equal(l.state, "expired");
+  });
+});
+
+describe("Verification report (6.14)", () => {
+  it("an employer can download a report with ID, result, time and a QR link to check again", async () => {
+    const v = await api("GET", `/api/verify/${ids.share.certId}?src=qr`);
+    assert.match(v.data.reportToken, /^[A-Za-z0-9_-]{24}$/);
+    const r = await api("GET", `/api/verify/report/${v.data.reportToken}`); // no login
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("content-type"), "application/pdf");
+    assert.match(r.headers.get("content-disposition"), /attachment; filename="verification-report-CERT-/);
+    const text = await pdfText(r.data);
+    for (const s of [ids.share.certId, "VALID", "Verified at", "QR code scan", `http://verify.test/verify/${ids.share.certId}`, "Check again"]) {
+      assert.ok(text.includes(s), `report should include "${s}"\n${text}`);
+    }
+    assert.ok(!text.includes("Asha Rao") && !text.includes("21CS045"), "no personal details");
+    const doc = await PDFDocument.load(r.data);
+    assert.ok(doc.getKeywords().includes(ids.share.certId));
+  });
+
+  it("the report records a hash mismatch and a not-found check", async () => {
+    const form = new FormData();
+    form.append("file", new Blob([await samplePdf("edited")], { type: "application/pdf" }), "x.pdf");
+    form.append("certId", ids.share.certId);
+    const m = await api("POST", "/api/verify/pdf", { form });
+    const t1 = await pdfText((await api("GET", `/api/verify/report/${m.data.reportToken}`)).data);
+    assert.ok(t1.includes("HASH MISMATCH") && t1.includes("did NOT match"), t1);
+
+    const n = await api("GET", "/api/verify/CERT-0000-0000-0000-0000");
+    const t2 = await pdfText((await api("GET", `/api/verify/report/${n.data.reportToken}`)).data);
+    assert.ok(t2.includes("NOT FOUND") && t2.includes("CERT-0000-0000-0000-0000"), t2);
+  });
+
+  it("report tokens are unguessable and stored only as hashes", async () => {
+    const v = await api("GET", `/api/verify/${ids.share.certId}`);
+    const [[row]] = await db.query("SELECT report_token_hash FROM verification_logs ORDER BY id DESC LIMIT 1");
+    assert.equal(row.report_token_hash, sha256(v.data.reportToken));
+    assert.equal((await api("GET", `/api/verify/report/${"x".repeat(24)}`)).status, 404);
+    assert.equal((await api("GET", "/api/verify/report/..%2F..%2Fetc")).status, 404);
+  });
+});
+
+describe("Admin dashboard and analytics (6.12)", () => {
+  const NEW_COURSE = "Diploma in Blockchain Analytics";
+  const count = async (sql, p = []) => Number((await db.query(sql, p))[0][0].n);
+
+  it("totals match the records", async () => {
+    const a = await api("GET", "/api/admin/analytics", { token: tokens.admin1 });
+    assert.equal(a.status, 200, JSON.stringify(a.data));
+    const t = a.data.totals;
+    assert.equal(t.issued, await count("SELECT COUNT(*) n FROM certificates WHERE issued_at IS NOT NULL"));
+    assert.equal(t.active, await count("SELECT COUNT(*) n FROM certificates WHERE status = 'issued'"));
+    assert.equal(t.revoked, await count("SELECT COUNT(*) n FROM certificates WHERE status = 'revoked'"));
+    assert.equal(t.superseded, await count("SELECT COUNT(*) n FROM certificates WHERE status = 'superseded'"));
+    assert.equal(t.pending, await count("SELECT COUNT(*) n FROM certificates WHERE status = 'pending_approval'"));
+    assert.equal(t.rejected, await count("SELECT COUNT(*) n FROM certificates WHERE status = 'rejected'"));
+    assert.equal(t.verifications, await count("SELECT COUNT(*) n FROM verification_logs"));
+    assert.equal(t.mismatched, await count("SELECT COUNT(*) n FROM verification_logs WHERE result = 'hash_mismatch'"));
+    assert.ok(t.pending > 0 && t.revoked > 0 && t.mismatched > 0, "earlier tests created each kind");
+    assert.equal(a.data.daily.length, 30);
+    // everything in these tests happened today, so the 30-day period equals the totals
+    assert.equal(a.data.period.issued, t.issued);
+    assert.equal(a.data.period.verifications, t.verifications);
+    assert.equal(a.data.daily.reduce((s, d) => s + d.verifications, 0), t.verifications);
+    assert.ok(a.data.courseOptions.includes("B.Tech Computer Science"));
+  });
+
+  it("issuing, verifying and revoking update the totals, the day and the course", async () => {
+    const before = (await api("GET", "/api/admin/analytics", { token: tokens.admin1 })).data;
+    const c = await issue({ ...ASHA, studentId: "22EC010", studentName: "Ravi Kumar", course: NEW_COURSE, academicYear: "2025" }, "faculty2", "admin2");
+    await api("GET", `/api/verify/${c.certId}?src=qr`);
+    const form = new FormData();
+    form.append("file", new Blob([await samplePdf("forged")], { type: "application/pdf" }), "x.pdf");
+    form.append("certId", c.certId);
+    await api("POST", "/api/verify/pdf", { form });
+    assert.equal((await api("POST", `/api/admin/certificates/${c.id}/revoke`, { token: tokens.admin1, json: { reason: "Test" } })).status, 200);
+    ids.analyticsCert = c;
+
+    const after = (await api("GET", "/api/admin/analytics", { token: tokens.admin1 })).data;
+    assert.equal(after.totals.issued, before.totals.issued + 1);
+    assert.equal(after.totals.revoked, before.totals.revoked + 1);
+    assert.equal(after.totals.verifications, before.totals.verifications + 2);
+    assert.equal(after.totals.mismatched, before.totals.mismatched + 1);
+    const today = after.daily.at(-1), todayBefore = before.daily.at(-1);
+    assert.equal(today.issued, todayBefore.issued + 1);
+    assert.equal(today.revoked, todayBefore.revoked + 1);
+    assert.equal(today.mismatched, todayBefore.mismatched + 1);
+    assert.equal(after.period.methods.qr, before.period.methods.qr + 1);
+
+    const course = after.courses.find((x) => x.course === NEW_COURSE);
+    assert.deepEqual(
+      { s: course.submitted, i: course.issued, r: course.revoked, v: course.verifications, m: course.mismatched, p: course.pending },
+      { s: 1, i: 1, r: 1, v: 2, m: 1, p: 0 });
+
+    const only = (await api("GET", `/api/admin/analytics?course=${encodeURIComponent(NEW_COURSE)}`, { token: tokens.admin1 })).data;
+    assert.equal(only.totals.issued, 1);
+    assert.equal(only.totals.verifications, 2);
+    assert.deepEqual(only.courses.map((x) => x.course), [NEW_COURSE]);
+  });
+
+  it("days follow the institution's time zone (Asia/Kolkata)", async () => {
+    // 20:00 UTC on 10 March 2025 is 01:30 on 11 March in India
+    await db.query("INSERT INTO verification_logs (cert_id, method, result, created_at) VALUES ('CERT-TZ', 'id', 'not_found', '2025-03-10 20:00:00')");
+    const on11 = (await api("GET", "/api/admin/analytics?from=2025-03-11&to=2025-03-11", { token: tokens.admin1 })).data;
+    const on10 = (await api("GET", "/api/admin/analytics?from=2025-03-10&to=2025-03-10", { token: tokens.admin1 })).data;
+    assert.equal(on11.period.verifications, 1);
+    assert.equal(on11.daily[0].notFound, 1);
+    assert.equal(on10.period.verifications, 0);
+  });
+
+  it("checks dates and permissions", async () => {
+    assert.equal((await api("GET", "/api/admin/analytics?from=2025-02-10&to=2025-01-01", { token: tokens.admin1 })).status, 400);
+    assert.equal((await api("GET", "/api/admin/analytics?from=10-02-2025", { token: tokens.admin1 })).status, 400);
+    assert.equal((await api("GET", "/api/admin/analytics", { token: tokens.faculty1 })).status, 403);
+    assert.equal((await api("GET", "/api/admin/analytics", { token: tokens.asha })).status, 403);
+    assert.equal((await api("GET", "/api/admin/reports/audit.csv", { token: tokens.faculty1 })).status, 403);
+    const week = await api("GET", "/api/admin/analytics?days=7", { token: tokens.admin1 });
+    assert.equal(week.data.daily.length, 7);
+    assert.equal(week.data.to, require("../src/services/time").today());
+    assert.equal((await api("GET", "/api/admin/analytics?days=0", { token: tokens.admin1 })).status, 400);
+    assert.equal((await api("GET", "/api/admin/analytics?days=abc", { token: tokens.admin1 })).status, 400);
+    const courses = await api("GET", "/api/admin/courses", { token: tokens.admin1 });
+    assert.ok(courses.data.includes(NEW_COURSE));
+  });
+
+  it("search and filters", async () => {
+    const q = (u) => api("GET", u, { token: tokens.admin1 }).then((r) => r.data);
+    const byCourse = await q(`/api/admin/certificates?course=${encodeURIComponent(NEW_COURSE)}&status=revoked`);
+    assert.deepEqual(byCourse.map((c) => c.id), [ids.analyticsCert.id]);
+    const high = await q("/api/admin/certificates?risk=high");
+    assert.ok(high.length > 0 && high.every((c) => c.risk_level === "high"));
+    assert.equal((await q("/api/admin/certificates?from=2020-01-01&to=2020-12-31")).length, 0);
+    assert.equal((await api("GET", "/api/admin/certificates?status=bogus", { token: tokens.admin1 })).status, 400);
+
+    const mism = await q("/api/admin/verification-logs?result=hash_mismatch");
+    assert.ok(mism.length > 0 && mism.every((v) => v.result === "hash_mismatch"));
+    const links = await q("/api/admin/verification-logs?method=link");
+    assert.ok(links.length > 0 && links.every((v) => v.method === "link" && v.via_share_link === 1));
+    const one = await q(`/api/admin/verification-logs?certId=${ids.analyticsCert.certId}`);
+    assert.equal(one.length, 2);
+    const audits = await q("/api/admin/audit-logs?action=certificate.");
+    assert.ok(audits.length > 0 && audits.every((a) => a.action.startsWith("certificate.")));
+    const shares = await q("/api/admin/audit-logs?action=share_link.");
+    assert.ok(shares.length >= 2 && shares.every((a) => a.action.startsWith("share_link.")));
+    assert.equal((await q("/api/admin/audit-logs?action=%25")).length, 0); // % is literal, not a wildcard
+  });
+
+  it("downloadable CSV reports", async () => {
+    const r = await api("GET", `/api/admin/reports/certificates.csv?course=${encodeURIComponent(NEW_COURSE)}`, { token: tokens.admin1 });
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type"), /^text\/csv/);
+    assert.match(r.headers.get("content-disposition"), /certichain-certificates-\d{4}-\d{2}-\d{2}\.csv/);
+    const lines = r.data.toString("utf8").replace(/^﻿/, "").trim().split("\r\n");
+    assert.equal(lines.length, 2);
+    assert.match(lines[0], /^Submission #,Certificate ID,Status,/);
+    assert.ok(lines[1].includes(ids.analyticsCert.certId) && lines[1].includes("revoked"));
+
+    const daily = (await api("GET", "/api/admin/reports/daily.csv?from=2025-03-01&to=2025-03-31", { token: tokens.admin1 })).data.toString();
+    assert.equal(daily.trim().split("\r\n").length, 32); // header + 31 days
+    const ver = (await api("GET", "/api/admin/reports/verifications.csv?result=hash_mismatch", { token: tokens.admin1 })).data.toString();
+    assert.ok(ver.split("\r\n").slice(1).filter(Boolean).every((l) => l.includes("Hash mismatch")));
+    for (const kind of ["courses", "audit"]) {
+      assert.equal((await api("GET", `/api/admin/reports/${kind}.csv`, { token: tokens.admin1 })).status, 200);
+    }
+    assert.equal((await api("GET", "/api/admin/reports/passwords.csv", { token: tokens.admin1 })).status, 400);
+    const [[a]] = await db.query("SELECT COUNT(*) AS n FROM audit_logs WHERE action = 'report.downloaded'");
+    assert.ok(a.n >= 5);
+  });
+
+  it("CSV cells cannot run as spreadsheet formulas", () => {
+    const { cell } = require("../src/services/reports");
+    assert.equal(cell("=HYPERLINK(\"http://x\")"), "\"'=HYPERLINK(\"\"http://x\"\")\"");
+    assert.equal(cell("+1"), "'+1");
+    assert.equal(cell("@SUM(A1)"), "'@SUM(A1)");
+    assert.equal(cell("Rao, Asha"), "\"Rao, Asha\"");
+    assert.equal(cell(null), "");
   });
 });

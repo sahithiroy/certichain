@@ -410,10 +410,23 @@ const LIST_COLUMNS = `c.id, c.cert_id, c.student_id, c.student_name, c.course, c
   c.correction_reason, c.batch_id, s.name AS submitted_by_name, d.name AS decided_by_name,
   (SELECT r.risk_level FROM risk_assessments r WHERE r.certificate_id = c.id ORDER BY r.id DESC LIMIT 1) AS risk_level`;
 
-async function list({ status, submittedBy, studentId, search, limit = 100, offset = 0, includeDrafts = false } = {}) {
+async function list({
+  status, submittedBy, studentId, search, course, risk, from, to, days,
+  limit = 100, offset = 0, maxLimit = 500, includeDrafts = false,
+} = {}) {
   const where = includeDrafts ? [] : ["c.status <> 'draft'"];
   const params = [];
   if (status) { where.push("c.status = ?"); params.push(status); }
+  if (course) { where.push("c.course = ?"); params.push(course); }
+  if (risk) {
+    where.push("(SELECT r.risk_level FROM risk_assessments r WHERE r.certificate_id = c.id ORDER BY r.id DESC LIMIT 1) = ?");
+    params.push(risk);
+  }
+  if (from || to || days) { // submitted between these local dates, or in the last N days
+    const r = require("./time").range({ from, to, days });
+    where.push("c.submitted_at >= ? AND c.submitted_at < ?");
+    params.push(r.start, r.end);
+  }
   if (submittedBy) { where.push("c.submitted_by = ?"); params.push(submittedBy); }
   if (studentId) { where.push("c.student_id = ?"); params.push(studentId); }
   if (search) {
@@ -425,7 +438,7 @@ async function list({ status, submittedBy, studentId, search, limit = 100, offse
      JOIN users s ON s.id = c.submitted_by LEFT JOIN users d ON d.id = c.decided_by
      ${where.length ? "WHERE " + where.join(" AND ") : ""}
      ORDER BY c.id DESC LIMIT ? OFFSET ?`,
-    [...params, Math.min(Number(limit) || 100, 500), Number(offset) || 0]
+    [...params, Math.min(Number(limit) || 100, maxLimit), Number(offset) || 0]
   );
 }
 

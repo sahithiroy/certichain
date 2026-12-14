@@ -1,4 +1,5 @@
 // Public verification (section 5 / requirement 6.6). No login. Never returns private data.
+const crypto = require("crypto");
 const config = require("../config");
 const { query, one } = require("../db");
 const chain = require("./chain");
@@ -31,18 +32,29 @@ function officialDetails(c, fields) {
   return Object.fromEntries(fields.filter((f) => PUBLIC_FIELD_MAP[f]).map((f) => [f, PUBLIC_FIELD_MAP[f](c)]));
 }
 
-async function logVerification(certIdInput, certificateId, method, result) {
-  await query("INSERT INTO verification_logs (cert_id, certificate_id, method, result) VALUES (?, ?, ?, ?)",
-    [String(certIdInput || "").slice(0, 64), certificateId, method, result]);
+/**
+ * Records the check (requirement 6.13) and returns a random report token: whoever ran the check
+ * can download a verification report for it (6.14). Only the token's SHA-256 is stored.
+ */
+async function logVerification({ certIdInput, certificateId, method, result, shareLinkId, pdfChecked }) {
+  const reportToken = crypto.randomBytes(18).toString("base64url");
+  await query(
+    `INSERT INTO verification_logs (cert_id, certificate_id, share_link_id, method, result, pdf_checked, report_token_hash)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [String(certIdInput || "").slice(0, 64), certificateId, shareLinkId || null, method, result, pdfChecked ? 1 : 0,
+      sha256Hex(Buffer.from(reportToken))]);
+  return reportToken;
 }
 
 /**
  * @param certIdInput  ID typed / from QR / from link; optional when a PDF is given
  * @param method       'qr' | 'link' | 'id' | 'pdf_upload'
  * @param pdf          Buffer of an uploaded PDF, or null
- * @param fields       which official details may be shown (defaults to config.publicFields)
+ * @param fields       which official details may be shown (defaults to config.publicFields;
+ *                     a share link passes the fields its student chose)
+ * @param shareLinkId  set when the check came through a student's share link
  */
-async function verify({ certIdInput, method, pdf = null, fields = config.publicFields }) {
+async function verify({ certIdInput, method, pdf = null, fields = config.publicFields, shareLinkId = null }) {
   const checkedAt = new Date();
   const uploadedHash = pdf ? sha256Hex(pdf) : null;
   let certId = certIdInput ? normaliseCertId(certIdInput) : null;
@@ -61,9 +73,11 @@ async function verify({ certIdInput, method, pdf = null, fields = config.publicF
   const base = { certId: certId || null, checkedAt, method };
 
   if (!row || onChain.status === "none") {
-    await logVerification(certIdInput || "(pdf upload)", null, method, "not_found");
+    const reportToken = await logVerification({
+      certIdInput: certIdInput || "(pdf upload)", certificateId: null, method, result: "not_found", shareLinkId, pdfChecked: !!pdf,
+    });
     return {
-      ...base, result: "not_found", message: MESSAGES.not_found,
+      ...base, result: "not_found", message: MESSAGES.not_found, reportToken,
       pdfCheck: pdf ? { performed: true, matches: false, uploadedHash } : { performed: false },
     };
   }
@@ -78,7 +92,9 @@ async function verify({ certIdInput, method, pdf = null, fields = config.publicF
   else if (pdf && !pdfMatches) result = "hash_mismatch";
   else result = "valid";
 
-  await logVerification(row.cert_id, row.id, method, result);
+  const reportToken = await logVerification({
+    certIdInput: row.cert_id, certificateId: row.id, method, result, shareLinkId, pdfChecked: !!pdf,
+  });
 
   return {
     ...base,
@@ -101,7 +117,23 @@ async function verify({ certIdInput, method, pdf = null, fields = config.publicF
     replacedBy: onChain.replacedBy, // the revoke reason is internal and is not shown publicly
     pdfCheck: pdf ? { performed: true, matches: pdfMatches, uploadedHash } : { performed: false },
     verifyUrl: `${config.publicVerifyUrl}/${row.cert_id}`,
+    reportToken,
   };
 }
 
-module.exports = { verify, MESSAGES };
+/** Looks up the logged check behind a report token, with what the report needs to show. */
+async function findReport(token) {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{20,40}$/.test(token)) return null;
+  return one(
+    `SELECT v.id, v.cert_id, v.method, v.result, v.pdf_checked, v.created_at, c.cert_id AS official_cert_id,
+            c.status AS current_status, c.replaced_by_id, n.cert_id AS replaced_by
+     FROM verification_logs v
+     LEFT JOIN certificates c ON c.id = v.certificate_id
+     LEFT JOIN certificates n ON n.id = c.replaced_by_id
+     WHERE v.report_token_hash = ?`,
+    [sha256Hex(Buffer.from(token))]);
+}
+
+const FIELDS = Object.keys(PUBLIC_FIELD_MAP);
+
+module.exports = { verify, findReport, MESSAGES, FIELDS };

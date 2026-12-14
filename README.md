@@ -1,542 +1,240 @@
-# CertiChain: Blockchain-Based Academic Certificate Verification
+# CertiChain: Blockchain-Based Educational Certificate Verification
 
-A final-year project based on the paper *"An Efficient Blockchain based approach to educational credential
-verification"* (ICETEMS 2026, IEEE, DOI 10.1109/ICETEMS66917.2026.11469622).
+An institution issues academic certificates and anyone can check them. Faculty submit certificates, a
+different admin approves them, and on approval the system produces the final PDF **with its QR code already
+embedded**, takes the SHA-256 hash of that exact file and records the hash on an Ethereum smart contract.
+Students download and share their certificates. Employers scan the QR code, open a share link or type the
+certificate ID to see the official record, and can upload a PDF to check that it is the registered original.
 
-Colleges issue certificates whose **SHA-256 fingerprint is stored in an Ethereum smart contract**. The file itself
-is kept off-chain, on **IPFS** or a storage server. Anyone can verify a certificate by scanning its **QR code** or
-uploading the file. The system recomputes the hash and compares it on-chain, then reports **Valid**,
-**Tampered**, **Revoked** or **Not found**.
-
----
+Based on the paper *"An Efficient Blockchain based approach to educational credential verification"* (ICETEMS
+2026, IEEE, DOI 10.1109/ICETEMS66917.2026.11469622), rebuilt to the project's development requirements.
 
 ## Contents
 
-1. [What you need to install](#1-what-you-need-to-install)
-2. [Download the project (git clone)](#2-download-the-project-git-clone)
-3. [Install the project's packages](#3-install-the-projects-packages)
-4. [Start the project (3 terminals)](#4-start-the-project-3-terminals)
-5. [Private keys: what they are and where to get them](#5-private-keys-what-they-are-and-where-to-get-them)
-6. [Set up MetaMask](#6-set-up-metamask)
-7. [Add an issuer (faculty)](#7-add-an-issuer-faculty)
-8. [Issue a certificate](#8-issue-a-certificate)
-9. [Verify, revoke and check the audit log](#9-verify-revoke-and-check-the-audit-log)
-10. [Every time you start again](#10-every-time-you-start-again)
-11. [Troubleshooting](#11-troubleshooting)
-12. [Tests and benchmark](#12-tests-and-benchmark)
-13. [About the project](#13-about-the-project) (architecture, results, limitations, report outline)
+1. [Features](#1-features)
+2. [What you need](#2-what-you-need)
+3. [Set up and run](#3-set-up-and-run)
+4. [Using the system](#4-using-the-system)
+5. [Tests and evaluation](#5-tests-and-evaluation)
+6. [How it works](#6-how-it-works)
+7. [Project structure](#7-project-structure)
+8. [Troubleshooting](#8-troubleshooting)
+9. [Limitations and future work](#9-limitations-and-future-work)
 
 ---
 
-## 1. What you need to install
+## 1. Features
 
-| Software | Why | Download | Check it is installed |
-|---|---|---|---|
-| **Git** | To download the code | <https://git-scm.com/downloads> | `git --version` |
-| **Node.js 22 LTS** (Node 20 also works) | Runs the blockchain, server and website | <https://nodejs.org> (choose the **LTS** version) | `node -v` (should print v20 or v22) |
-| **Google Chrome** or **Microsoft Edge** | To open the website | — | — |
-| **MetaMask** browser extension | The wallet that signs blockchain transactions | <https://metamask.io/download> | A 🦊 fox icon appears in the browser toolbar |
-| **VS Code** (optional) | Code editor with built-in terminals | <https://code.visualstudio.com> | — |
+| Requirement | What the system does |
+|---|---|
+| Separate submission and approval (6.1) | Faculty submit; a **different** admin approves or rejects (a reason is required). Nobody approves their own submission. |
+| QR before hash (6.2) | Random ID → QR link → QR stamped on the final PDF → SHA-256 of that file. Nothing changes the PDF afterwards. |
+| Privacy (6.3) | Names, student IDs, marks and PDFs stay off-chain. PDFs are encrypted (AES-256-GCM) under random file names. |
+| Blockchain record (6.4) | Certificate ID, final-PDF hash, metadata hash, issuer, time and status. Only authorised institution accounts can write. |
+| Student dashboard and share links (6.5) | Download the PDF; create share links with chosen details and an expiry; cancel them; see how often they were opened. |
+| Public verification (6.6) | No login. Verify by QR, link or ID; optionally upload a PDF for a hash comparison. |
+| Random certificate ID (6.7) | `CERT-XXXX-XXXX-XXXX-XXXX`, 80 random bits, never derived from student data. |
+| Revocation and reissue (6.8) | Revoke with a reason; a correction gets a new ID and the old certificate becomes Superseded, with history kept. |
+| OCR (6.9) | Reads name, ID, course, year and result from PDFs and scans, with a confidence for each; faculty correct them before submitting. |
+| AI suspicious-certificate check (6.10) | Risk level with reasons (mismatches, duplicates, unusual dates, missing fields, format). Advisory only: it never decides. |
+| Bulk upload (6.11) | Many files plus a CSV; each certificate processed and approved separately; failed rows can be fixed and retried. |
+| Admin dashboard (6.12) | Totals, date-wise and course-wise summaries, search, filters and CSV reports. |
+| History and audit (6.13) | Every verification (ID, time, method, result) and every admin action (who, what, when). |
+| Notifications and report (6.14) | Students are notified of issue, revocation and reissue; employers download a PDF verification report with a QR to check again. |
 
-You do **not** need real money, crypto, or an internet blockchain. Everything runs on a local test blockchain on
-your own computer.
+## 2. What you need
 
-> On Node 20, Hardhat prints `WARNING: You are currently using Node.js v20... not supported`. It is only a warning
-> and everything still works. Install Node 22 to remove it.
+| Software | Version | Check |
+|---|---|---|
+| [Node.js](https://nodejs.org) | **22.13 or later** (22 LTS). Node 20 is not supported: the PDF reader used by OCR needs Node 22. | `node -v` |
+| [MySQL](https://dev.mysql.com/downloads/mysql/) | 8.0 or 8.4 | `mysql --version` |
+| Git | any | `git --version` |
+| A browser | Chrome, Edge or Firefox | |
 
----
+No wallet, cryptocurrency or internet blockchain is needed: development runs on a local Hardhat chain, and the
+backend signs blockchain transactions with the institution's key. MySQL can also run with
+`docker compose up -d` from this folder if Docker is available.
 
-## 2. Download the project (git clone)
+## 3. Set up and run
 
-Open a terminal (**PowerShell** on Windows, **Terminal** on Mac/Linux, or **Terminal → New Terminal** in VS Code) and run:
+### 3.1 Install
 
 ```bash
-cd Desktop
-git clone https://github.com/sahithiroy/certichain.git
+git clone <repository-url> certichain
 cd certichain
+cd blockchain && npm install && cd ..
+cd backend    && npm install && cd ..
+cd frontend   && npm install && cd ..
 ```
 
-You now have this folder structure:
+### 3.2 Create the databases
 
+In MySQL (as root), create a database for the app and one for the tests, and a user for both:
+
+```sql
+CREATE DATABASE certichain      CHARACTER SET utf8mb4;
+CREATE DATABASE certichain_test CHARACTER SET utf8mb4;
+CREATE USER 'certichain'@'localhost' IDENTIFIED BY 'choose-a-password';
+GRANT ALL ON certichain.*      TO 'certichain'@'localhost';
+GRANT ALL ON certichain_test.* TO 'certichain'@'localhost';
 ```
-certichain/
-├── blockchain/        Smart contract (Solidity) + local blockchain (Hardhat) + tests
-├── storage-server/    Small server that stores the certificate files (port 4000)
-├── frontend/          The website (React), opened at http://localhost:5173
-└── mini-blockchain/   The base paper's simple JSON chain, for the demo only
-```
 
----
-
-## 3. Install the project's packages
-
-Each of the 3 main folders has its own packages. Run these **once**, from the `certichain` folder:
+### 3.3 Configure the backend
 
 ```bash
-cd blockchain
-npm install
-cd ../storage-server
-npm install
-cd ../frontend
-npm install
-cd ..
+cd backend
+cp .env.example .env
 ```
 
-Each `npm install` takes 1–3 minutes and creates a `node_modules` folder.
+Edit `backend/.env`:
 
-**Warnings you can ignore:**
-- `npm warn EBADENGINE Unsupported engine ... required: { node: '>= 22' }`: you are on Node 20. It still works.
-- `50 vulnerabilities (22 low, 15 moderate, 13 high)`: these are in development tools only, not in your contract or website.
-  **Do not run `npm audit fix --force`.** It installs breaking upgrades and stops Hardhat from working.
+- `DB_PASSWORD`: the password from 3.2.
+- `DB_SSL_CA`: MySQL 8.4 only accepts passwords over TLS. For a local server, point this at `<mysql data folder>/ca.pem`.
+- `JWT_SECRET` and `FILE_ENCRYPTION_KEY`: generate each with
+  `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+  **Keep `FILE_ENCRYPTION_KEY` safe: stored certificates cannot be decrypted without it.**
+- `INSTITUTION_NAME`, `INSTITUTION_TIMEZONE` (for example `Asia/Kolkata`) and, optionally, `STUDENT_ID_PATTERN`.
 
-**You do not need any `.env` files** for local running. The defaults already point to your own computer.
-(`.env` files are only for the optional IPFS and Sepolia setups described at the end.)
+The other settings have working defaults for local development (see the comments in `.env.example`).
 
----
-
-## 4. Start the project (3 terminals)
-
-The project has 3 programs that must **all run at the same time**, each in its own terminal window.
-In VS Code, click the **+** in the terminal panel to open a new terminal.
-
-> Windows path example: if you cloned into Desktop, the project is at `C:\Users\<your-name>\Desktop\certichain`.
-
-### Terminal 1: local blockchain (keep it open)
+### 3.4 Start everything (three terminals)
 
 ```bash
-cd certichain/blockchain
-npx hardhat node
+# Terminal 1: local blockchain (keep it open)
+cd blockchain && npx hardhat node
+
+# Terminal 2: deploy the contract, create the tables and the first accounts, start the API
+cd blockchain && npm run deploy:local
+cd ../backend
+npm run db:init
+npm run create-user -- --role admin   --name "Admin One"   --email admin1@college.edu  --password "change-me-1"
+npm run create-user -- --role admin   --name "Admin Two"   --email admin2@college.edu  --password "change-me-2"
+npm run create-user -- --role faculty --name "Dr. Faculty" --email faculty@college.edu --password "change-me-3"
+npm start                                  # http://localhost:5000
+
+# Terminal 3: the website
+cd frontend && npm run dev                 # open http://localhost:5173
 ```
 
-The first time, it may ask *"Help us improve Hardhat with anonymous crash reports?"*. Type `y` or `n` and press Enter.
+Create **two** admins: the admin who requests a correction cannot also approve it. Students can register
+themselves on the website; an admin activates them under **Users**. To create a student directly, add
+`--role student --student-id 21CS045`.
 
-You will see:
+**Each time you restart the Hardhat node** its chain starts empty, so run `npm run deploy:local` again and
+reset the database (`DROP` and re-create the `certichain` database, then `npm run db:init` and the users).
+Otherwise old certificates in the database no longer exist on chain and verify as Not found.
 
-```
-Started HTTP and WebSocket JSON-RPC server at http://127.0.0.1:8545/
+## 4. Using the system
 
-Accounts
-========
-Account #0: 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 (10000 ETH)
-Private Key: 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
-
-Account #1: 0x70997970C51812dc3A010C7d01b50e0d17dc79C8 (10000 ETH)
-Private Key: 0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d
-...
-```
-
-These are **20 test accounts**, each with 10000 fake ETH. [Section 5](#5-private-keys-what-they-are-and-where-to-get-them)
-explains them. **Leave this terminal running.** If you close it, the blockchain stops.
-
-> If you see `Error: listen EADDRINUSE: address already in use 127.0.0.1:8545`, a blockchain is **already running**
-> (probably in another terminal you forgot). Either use that one, or close it first. See [Troubleshooting](#11-troubleshooting).
-
-### Terminal 2: deploy the smart contract, then run the storage server
-
-In a **new** terminal:
-
-```bash
-cd certichain/blockchain
-npm run deploy:local
-```
-
-Expected output:
-
-```
-Deploying with account: 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
-CertificateRegistry deployed to: 0x5FbDB2315678afecb367f032d93F642f64180aa3
-Wrote address + ABI to frontend/src/contract/CertificateRegistry.json
-```
-
-This puts the smart contract on your local blockchain and tells the website where to find it.
-**Account #0 deployed it, so Account #0 is the Admin.**
-
-Now, in the same terminal, start the storage server:
-
-```bash
-cd ../storage-server
-npm start
-```
-
-Expected output: `Storage server on http://localhost:4000  (mode: local disk)`. **Leave it running.**
-
-### Terminal 3: the website
-
-In a **new** terminal:
-
-```bash
-cd certichain/frontend
-npm run dev
-```
-
-Expected output: `Local: http://localhost:5173/`. **Leave it running.**
-
-Open **<http://localhost:5173>** in Chrome or Edge.
-
-✅ **Check:** the website opens, and the footer at the bottom shows `Network: localhost (chain 31337) · Contract: 0x…`.
-
----
-
-## 5. Private keys: what they are and where to get them
-
-**This is the most important section. Read it before touching MetaMask.**
-
-### Address vs private key
-
-Every blockchain account has **two** values:
-
-| | Like a… | Length | Starts with | Who may see it | Where you paste it |
-|---|---|---|---|---|---|
-| **Address** | Bank account number | 42 characters | `0x` | Anyone, safe to share | The website's **Manage** page (to add an issuer) |
-| **Private key** | Password / PIN | 66 characters | `0x` | **Only you.** Whoever has it controls the account | **MetaMask → Import account** (only there) |
-
-Both start with `0x`, so they are easy to mix up. **The private key is the longer one.**
-
-### Where the private keys come from
-
-When you run `npx hardhat node` (Terminal 1), Hardhat creates 20 test accounts and prints, for each one:
-
-```
-Account #0: 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 (10000 ETH)        ← ADDRESS (42 chars)
-Private Key: 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80   ← PRIVATE KEY (66 chars)
-```
-
-Scroll up to the top of Terminal 1 to see them. **Hardhat always generates exactly the same 20 accounts**, on every
-computer, every time. So if you cannot see the terminal output, you can copy them from this table:
-
-| Use in this project as | Hardhat account | Address (paste on the website) | Private key (paste into MetaMask) |
-|---|---|---|---|
-| **Admin** | Account #0 | `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266` | `0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80` |
-| **Faculty (issuer)** | Account #1 | `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` | `0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d` |
-| Second faculty (optional) | Account #2 | `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` | `0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a` |
-
-### Why Account #0 is the Admin
-
-`npm run deploy:local` deploys the contract with **Account #0**. The contract makes whoever deploys it the
-**admin**, and only the admin can add or remove issuers.
-
-### ⚠️ Safety rules
-
-- These Hardhat keys are **public**: they are printed in Hardhat's documentation and known to everyone. That is fine
-  for a local test blockchain, where the ETH is fake.
-- **Never send real money** to these addresses, and never use them on Ethereum mainnet.
-- **Never paste a private key into the terminal, the website, a chat, or GitHub.** It goes only into MetaMask.
-- Never put the private key of your **own** MetaMask wallet anywhere.
-
-### Common mistakes
-
-| Mistake | What happens | Fix |
+| Role | Pages | What they do |
 |---|---|---|
-| Pasted the **address** into MetaMask's Import account | `Cannot import invalid private key.` | Paste the 66-character **private key** instead |
-| Pasted an address or `Account #0 …` into the terminal | `The term 'Account' is not recognized…` | The terminal is only for commands (`cd`, `npm`, `npx`) |
-| Used your own MetaMask account | Shows 0 ETH, `Not authorized` on the Issue page | Import and select the Admin account |
+| **Faculty** | Submit & track | Upload one certificate (OCR fills the form, faculty check it, run the AI check, submit) or many at once with a CSV; follow each submission. |
+| **Admin** | Dashboard, Approvals, Certificates, Users, History | Review details, the uploaded file, OCR readings and AI risk reasons; approve or reject; revoke or correct; manage accounts; view analytics, history and reports. |
+| **Student** | My certificates | Download PDFs, copy the verification link, create and cancel share links, read notifications. |
+| **Employer / anyone** | Verify (no login) | Scan the QR, open a share link or enter the ID; optionally upload the PDF; download a verification report. |
 
----
+Verification results: **Valid**, **Hash mismatch** (the uploaded file is not byte-for-byte the registered
+original, which is not by itself proof of fraud), **Revoked**, **Superseded** (replaced by a corrected
+certificate) and **Not found**. The public page only shows the details in `PUBLIC_FIELDS`. Student ID and marks
+are hidden unless the student shares them through a share link.
 
-## 6. Set up MetaMask
+The full API is listed in [backend/README.md](backend/README.md).
 
-### 6.1 Install MetaMask and create a wallet (first time only)
-
-1. Go to <https://metamask.io/download> → **Install MetaMask for Chrome/Edge** → **Add extension**.
-2. Click the 🧩 puzzle icon in the toolbar and **pin** MetaMask so the 🦊 icon is always visible.
-3. Open MetaMask → **Create a new wallet** → set a password → save the recovery phrase somewhere safe.
-
-### 6.2 Import the Admin account (using its private key)
-
-1. Click the 🦊 icon.
-2. Click the **account name** at the top (e.g. "Account 1 ▾"). A list of accounts opens.
-3. Click **+ Add account or hardware wallet** (older versions: **Add account**).
-4. Click **Import account**. Make sure the **Private key** tab is selected, not "JSON file".
-5. Paste the **Admin private key**:
-   ```
-   0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
-   ```
-6. Click **Import**.
-7. Optional: click **⋮ → Account details → ✏️** and rename the account to `Admin`.
-
-✅ **Check:** MetaMask shows an account whose address starts with `0xf39F…2266`.
-
-### 6.3 Import the Faculty account
-
-Repeat 6.2 with the **Faculty private key**, and rename it `Faculty`:
-```
-0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d
-```
-
-✅ **Check:** MetaMask shows an account starting with `0x7099…79C8`.
-
-> MetaMask may say *"Imported private keys are backed up to your account"*. That is fine for these public test keys.
-
-### 6.4 Connect MetaMask to the website
-
-1. In MetaMask, select the **Admin** account.
-2. On <http://localhost:5173>, click **Connect MetaMask** (top right).
-3. MetaMask opens one popup after another. Approve each one:
-   - **Connect this website** → tick **both Admin and Faculty** → **Connect**
-   - **Add network "Hardhat Localhost"** → **Approve**
-   - **Switch network** → **Switch network**
-
-✅ **Check:**
-- MetaMask's network (top-left) shows **Hardhat Localhost**, and Admin has about **9999.99 ETH**.
-- The website's top-right badge shows **`Admin · 0xf39f…2266`**.
-
-> If the MetaMask popup does not appear, click the 🦊 icon: a pending request is waiting there.
-
-### 6.5 If the network was not added automatically
-
-MetaMask → network selector (top-left) → **Add a custom network** → fill in:
-
-| Field | Value |
-|---|---|
-| Network name | `Hardhat Localhost` |
-| Default RPC URL | `http://127.0.0.1:8545` |
-| Chain ID | `31337` |
-| Currency symbol | `ETH` |
-
-Click **Save** and select the network. If MetaMask says the chain ID already exists (e.g. "Localhost 8545"),
-select that existing network instead.
-
----
-
-## 7. Add an issuer (faculty)
-
-Only the Admin can do this. It gives a wallet permission to issue certificates.
-
-1. MetaMask → select **Admin**.
-2. Website → **Manage** tab.
-3. Under **Authorized issuers**, fill in:
-   - **Wallet address:** the Faculty **address** (not the private key!):
-     `0x70997970C51812dc3A010C7d01b50e0d17dc79C8`
-   - **Institution / department name:** e.g. `JNTUA College of Engineering – CSE`
-4. Click **Add issuer**. MetaMask opens → **Confirm**.
-
-✅ **Check (any of these):**
-- A green message appears: **"Added JNTUA College of Engineering – CSE as an issuer."**
-- **Audit log** tab → **Refresh** → a row appears: **Issuer added**.
-- Switch MetaMask to **Faculty**. The website badge changes to **`Issuer · 0x7099…79c8`**.
-
-The Admin is also an issuer automatically, so it can issue certificates too.
-
----
-
-## 8. Issue a certificate
-
-1. MetaMask → select **Faculty** (or Admin).
-2. Website → **Issue** tab. It says *"Issuing as JNTUA College of Engineering – CSE"*.
-3. Fill in:
-   - **Student ID / Roll no.:** e.g. `21CS045`
-   - **Student name:** e.g. `Asha Rao`
-   - **Course / Degree:** e.g. `B.Tech CSE 2021–2025`
-   - **Certificate file:** a PDF, PNG or JPG (max 10 MB)
-4. Click **Issue on blockchain**. The progress shows:
-   `1/4 Computing SHA-256` → `2/4 Uploading file` → `3/4 Confirm in MetaMask` → `4/4 Waiting for the block`
-5. MetaMask opens → **Confirm**.
-
-✅ **Check:**
-- The page shows the **Certificate ID** (e.g. `21CS045-483920`), the **transaction hash**, the **block number**, the
-  **gas used** and a **QR code**. **Copy the Certificate ID.** You need it to verify and revoke.
-- **Student** tab → enter `21CS045` → **Show certificates** → the certificate appears with its QR code.
-- **Audit log** → **Refresh** → a row appears: **Issued**.
-
----
-
-## 9. Verify, revoke and check the audit log
-
-### Verify (anyone, no MetaMask needed)
-
-**Verify** tab → enter the Certificate ID → upload the file → **Verify**.
-
-| What you upload | Result |
-|---|---|
-| The **same** file that was issued | ✅ **Valid** |
-| A modified file (change even one character) | ❌ **Tampered** |
-| An ID that does not exist | **Not found** |
-| A certificate that was revoked | ⚠️ **Revoked** (with the reason) |
-
-You can also scan the QR code, which opens the Verify page with the ID filled in.
-
-### Revoke a certificate (Admin or an issuer)
-
-**Manage** tab → **Revoke a certificate** → enter the Certificate ID and a reason (e.g. `Issued with wrong grade`)
-→ **Revoke** → MetaMask **Confirm**.
-✅ **Check:** verifying that certificate now shows ⚠️ **Revoked**.
-
-### Remove an issuer (Admin only)
-
-**Manage** tab → **Remove issuer (address)** → paste the Faculty address → **Remove issuer** → **Confirm**.
-✅ **Check:** with MetaMask on Faculty, the badge shows **`Viewer`** and the Issue page says *Not authorized*.
-Certificates that issuer already issued stay valid. The Admin cannot be removed.
-
-### Audit log
-
-The **Audit log** tab lists every *Issuer added*, *Issued* and *Revoked* event, with the block number and
-transaction hash. Click **Refresh** after each action.
-
-### Who can do what
-
-| Action | Admin | Issuer (Faculty) | Anyone |
-|---|:-:|:-:|:-:|
-| Verify, Student, Audit log pages | ✅ | ✅ | ✅ |
-| Issue a certificate | ✅ | ✅ | ❌ |
-| Revoke a certificate | ✅ | ✅ (their own) | ❌ |
-| Add / remove issuers | ✅ | ❌ | ❌ |
-
----
-
-## 10. Every time you start again
-
-The local blockchain lives **only in memory**. When you close Terminal 1 (or restart the computer), **all
-certificates, issuers and the contract are erased.** To start again:
-
-1. Terminal 1: `cd certichain/blockchain` → `npx hardhat node`
-2. Terminal 2: `cd certichain/blockchain` → `npm run deploy:local` → `cd ../storage-server` → `npm start`
-3. Terminal 3: `cd certichain/frontend` → `npm run dev`
-4. **Reset MetaMask's cache:** 🦊 → **☰ menu → Settings → Advanced → Clear activity tab data** → **Clear**.
-   (Your accounts are kept. This stops "nonce too high" errors, because the new blockchain starts from zero.)
-5. Reload the website and repeat [Section 7](#7-add-an-issuer-faculty) (add the Faculty issuer again).
-
-You do **not** need to run `npm install` or import the private keys again.
-
----
-
-## 11. Troubleshooting
-
-| Error / problem | Cause | Fix |
-|---|---|---|
-| `EADDRINUSE: address already in use 127.0.0.1:8545` | A Hardhat node is already running | Use the running one (skip Terminal 1), or stop it: Windows `Get-Process node \| Stop-Process` / Mac-Linux `pkill -f "hardhat node"`, then start again |
-| `Cannot import invalid private key.` (MetaMask) | You pasted the **address** | Paste the 66-character **private key** ([Section 5](#5-private-keys-what-they-are-and-where-to-get-them)) |
-| `The term 'Account' is not recognized…` | You pasted account text into the terminal | Private keys go into MetaMask, not the terminal |
-| `The requested account and/or method has not been authorized by the user.` | The selected MetaMask account is not connected to the site | 🦊 → site connection icon (top-left) or **☰ → All permissions → localhost:5173** → tick the account → **Connect**. Reload the page |
-| `Request of type 'wallet_addEthereumChain' already pending` | A MetaMask popup is waiting | Click the 🦊 icon and approve or reject the waiting request |
-| `could not coalesce error` / `nonce too high` / transaction stuck | MetaMask remembers an old blockchain | **Settings → Advanced → Clear activity tab data**, then reload |
-| Badge shows **Viewer**, or the Issue page says *Not authorized* | That account is not an issuer | Switch to Admin and add it on the **Manage** page |
-| `Only admin` | You are on the Faculty account | Switch MetaMask to Admin |
-| Admin shows **0 ETH** | MetaMask is on the wrong network | Select **Hardhat Localhost** ([Section 6.5](#65-if-the-network-was-not-added-automatically)) |
-| Upload fails / `Failed to fetch` at step 2/4 | Storage server is not running | Run `npm start` in `storage-server` |
-| Website says the contract is not deployed, or everything disappeared | The blockchain was restarted | Run `npm run deploy:local` again ([Section 10](#10-every-time-you-start-again)) |
-| `npm test` fails with `Invalid Chai property: emit` (Windows) | The terminal path uses `c:\` instead of `C:\` | Open the terminal at `C:\…` (capital C) and run again |
-
----
-
-## 12. Tests and benchmark
+## 5. Tests and evaluation
 
 ```bash
-cd certichain/blockchain
-npm test                                                   # 11 automated tests (all should pass)
-npm run benchmark                                          # measured numbers for your report
-npx hardhat run scripts/smoke-test.js --network localhost  # end-to-end check (blockchain + storage server running)
-node ../mini-blockchain/demo.js                            # the base paper's JSON-chain approach
+cd blockchain && npx hardhat test     # smart contract: 11 tests
+cd backend    && npm test             # end-to-end API tests: 61 tests (needs MySQL + the Hardhat node; wipes certichain_test)
+cd backend    && npm run evaluate     # evaluation with genuine, modified, large and multiple certificates
 ```
 
-### Demo script (for the viva)
+`npm run evaluate` runs the whole system through its API and writes the measured results to
+[evaluation/results/RESULTS.md](evaluation/results/RESULTS.md). It covers:
 
-1. **Issue:** upload a certificate PDF for student `21CS045`. Show the transaction hash, block number and QR code.
-2. **Student:** search `21CS045`. The certificate appears with its QR code and download link.
-3. **Verify (genuine):** scan the QR code with a phone or open the link. The result is ✅ **Valid**.
-4. **Verify (forged):** edit the PDF (change the grade) and upload it on the Verify page with the same ID. The result is ❌ **Tampered**.
-5. **Manage → Revoke:** revoke the certificate and verify again. The result is ⚠️ **Revoked**.
-6. **Audit log:** every action appears with its block number and transaction hash.
-7. Run `node mini-blockchain/demo.js` to show the paper's JSON-chain approach and why a distributed chain is better.
+- genuine PDFs and scans, issued and verified, with the printed QR decoded from each final PDF;
+- nine kinds of modified PDF;
+- files up to the 10 MB limit;
+- a bulk batch with concurrent verification load;
+- revocation, correction and a tampered database record;
+- a scan of every blockchain transaction for personal data;
+- gas per operation;
+- a table mapping each section 11 testing requirement to the automated tests that confirm it.
 
-> **Scanning the QR code from a phone:** both devices must be on the same Wi-Fi. Start the blockchain with
-> `npx hardhat node --hostname 0.0.0.0`, create `frontend/.env` with `VITE_RPC_URL=http://<laptop-IP>:8545` and
-> `VITE_STORAGE_URL=http://<laptop-IP>:4000`, restart `npm run dev`, and open the `Network: http://192.168.x.x:5173`
-> address that Vite prints.
+See [evaluation/README.md](evaluation/README.md).
 
----
-
-## 13. About the project
-
-### What this project adds beyond the paper
-
-| | Paper | This project |
-|---|---|---|
-| Blockchain | Hash-linked `Blockchain.JSON` on one server (see `mini-blockchain/`) | Real Ethereum smart contract, deployable to the Sepolia testnet |
-| Who can issue | Faculty login | On-chain role control: the admin authorizes issuer wallets |
-| File storage | Local or cloud | IPFS through Pinata, with local disk as a fallback |
-| Revocation | Mentioned only | Implemented, with a recorded reason |
-| Audit trail | Not shown | Public log built from blockchain events |
-| Hash formula | Issue hashes `file+metadata` but verification hashes `file` only, so they can't match | Consistent: the file hash is stored, and the metadata is protected by the chain itself |
-| Results | Percentages without a stated method | Measured by `npm run benchmark` and automated tests |
-
-### Architecture
+## 6. How it works
 
 ```
-Faculty (browser + MetaMask)
-   │ 1. SHA-256(file) in browser
-   │ 2. upload file ───────────────► storage-server ──► IPFS / disk  → storageId
-   │ 3. issueCertificate(id, hash, storageId, student…) ──► Smart contract (Ethereum)
-   ▼
-Student page ── getStudentCertificates(studentId) ── shows certificates + QR codes
-Verifier ── scan QR / upload file ── SHA-256 ── verifyCertificate(id, hash) ── VALID / TAMPERED / REVOKED
-Audit page ── reads CertificateIssued / CertificateRevoked events
+ Faculty ──upload──► Backend API (Express) ──► OCR (pdf.js / Tesseract) + AI risk rules
+                         │
+ Admin ──approve──►  1. random certificate ID       2. QR link  ─┐
+                     3. QR stamped on the final PDF  ◄───────────┘
+                     4. SHA-256(final PDF) + metadata hash
+                     5. PDF encrypted (AES-256-GCM) ──► file storage
+                     6. issueCertificate(id, pdfHash, metadataHash) ──► Smart contract (Ethereum)
+                     7. MySQL record marked issued, student notified
+                         │
+ Student ◄── dashboard, download, share links
+ Employer ── QR / link / ID ──► official record from MySQL, checked against the chain's metadata hash
+          └─ optional PDF upload ──► SHA-256 compared with the on-chain PDF hash ──► result + report
 ```
 
-### Project files
+- **The QR is part of the hashed file.** Hashing the final PDF, QR included, means verification hashes exactly the
+  file the student received. This fixes the base paper's mismatch, where issue and verification hashed different
+  data.
+- **Two verification routes.** Looking up the ID shows the official record and status. Uploading a PDF proves
+  byte-level identity. A re-saved or re-scanned genuine file fails the second route but passes the first.
+- **Database tampering is detected.** The chain stores a hash of the canonical certificate record. If someone edits
+  the database, the public page reports a record-integrity mismatch and hides the details.
+- **Off-chain privacy.** The chain stores only the ID, hashes, issuer, times and status (see 6.3).
+
+## 7. Project structure
 
 ```
 certichain/
 ├── blockchain/
-│   ├── contracts/CertificateRegistry.sol     The smart contract
-│   ├── test/CertificateRegistry.test.js      11 unit tests
-│   └── scripts/ deploy.js · benchmark.js · smoke-test.js
-├── storage-server/server.js                  Express server: uploads files to IPFS (Pinata) or local disk
-├── frontend/src/                             React + ethers.js app (Verify, Student, Issue, Manage, Audit pages)
-└── mini-blockchain/                          The paper's own hash-linked JSON chain (node demo.js)
+│   ├── contracts/CertificateRegistry.sol   issuer roles, issue / revoke / reissue (supersede), verify
+│   ├── test/                               contract tests
+│   └── scripts/deploy.js · benchmark.js    deployment; raw contract benchmark
+├── backend/
+│   ├── src/routes/                         auth, faculty, admin, student, public verify
+│   ├── src/services/                       certificates, pdf (QR), hashing, chain, storage (encryption),
+│   │                                       ocr, fieldParser, risk, bulk, shareLinks, report, analytics, reports
+│   ├── sql/schema.sql · sql/migrations/    MySQL schema and upgrades
+│   ├── test/e2e.test.js                    end-to-end tests
+│   └── scripts/                            init-db, create-user, evaluate
+├── frontend/src/                           React app: pages for each role, public verify and share pages
+├── evaluation/                             evaluation method and generated results
+├── docker-compose.yml                      optional MySQL container
+├── storage-server/                         version 1 file server (not used by version 2)
+└── mini-blockchain/                        the base paper's hash-linked JSON chain, kept for comparison
 ```
 
-### Measured results (Hardhat local network, laptop)
+## 8. Troubleshooting
 
-| Metric | Result |
+| Problem | Fix |
 |---|---|
-| Tamper detection (200 certificates, 1 random bit flipped in each) | **200/200 = 100%** |
-| Genuine certificates accepted | **200/200 = 100%** |
-| Gas to issue a certificate | ~307,000 gas (~375,000 with long strings and storage IDs) |
-| Gas to revoke | ~56,000 gas |
-| Verification cost / latency | **Free** (read-only call), ~1.6 ms on a local node |
-| SHA-256 time: 1 MB / 5 MB / 10 MB file | ~1.2 ms / ~5 ms / ~11 ms |
+| `Missing required environment variable` | Copy `backend/.env.example` to `backend/.env` and fill it in (3.3). |
+| `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` or `ER_ACCESS_DENIED` from MySQL | Set `DB_SSL_CA` to the server's `ca.pem` (or `DB_SSL=true` for a managed database), and check the user and password. |
+| `Contract file not found` or the health check shows a blockchain error | Start `npx hardhat node`, then `npm run deploy:local`, then restart the backend. |
+| Every certificate verifies as Not found after a restart | The Hardhat chain was reset. Redeploy and reset the database (3.4). |
+| `Promise.withResolvers is not a function` or OCR fails to start | You are on Node 20. Install Node 22.13 or later. |
+| Times are shifted by several hours | The backend stores UTC; set `INSTITUTION_TIMEZONE` for issue dates and the dashboard. |
+| `Too many requests` | Rate limits protect login and verification; wait 15 minutes, or raise `AUTH_RATE_LIMIT` / `VERIFY_RATE_LIMIT` for testing. |
 
-Gas cost depends on the network. Issuing on the Ethereum mainnet costs several dollars per certificate, while
-Polygon or a Layer-2 network costs well under ₹1. Report this honestly as a trade-off.
+Check the backend with <http://localhost:5000/api/health>.
 
-### Optional: real IPFS storage (Pinata)
+## 9. Limitations and future work
 
-1. Create a free account at <https://app.pinata.cloud> and go to **API Keys → New key** to create a JWT.
-2. Copy `storage-server/.env.example` to `storage-server/.env` and set `PINATA_JWT=...`.
-3. Restart the storage server. It prints `mode: IPFS via Pinata`, and new certificates get `ipfs://<CID>` IDs.
-
-### Optional: deploy to the public Sepolia testnet
-
-Here you use a **real** private key, so be careful:
-
-1. In MetaMask, create a **new account used only for testing**. Never use a wallet that holds real money.
-   Get free Sepolia test ETH from a faucet (e.g. the Google Cloud Web3 faucet or the Alchemy faucet).
-2. Get a Sepolia RPC URL from <https://www.alchemy.com> or <https://www.infura.io>.
-3. Copy `blockchain/.env.example` to `blockchain/.env` and fill in `SEPOLIA_RPC_URL`, `PRIVATE_KEY` (MetaMask →
-   ⋮ → Account details → **Show private key**) and `INSTITUTION_NAME`.
-   **`.env` is listed in `.gitignore`. Never commit it or share your private key.**
-4. Run `npm run deploy:sepolia`.
-5. In `frontend/.env`, set `VITE_RPC_URL` to the same Sepolia RPC URL.
-6. Build the frontend with `npm run build` and upload `dist/` to Vercel or Netlify (`vercel.json` is included).
-   Host the storage server on Render or Railway, or use Pinata so the files are on IPFS.
-
-### Limitations (discuss these in the report)
-
-- **Privacy:** student names and IDs are stored on-chain in plain text, so anyone can read them. Future work: store only
-  hashes of personal data, or use W3C Verifiable Credentials with selective disclosure.
-- **Gas cost** on public mainnets. Batching with a Merkle root (one transaction for many certificates) would cut costs.
-- **Key management:** if an issuer's private key is stolen, the admin must remove that issuer. Multi-sig wallets would help.
-- **Hash-based verification proves the file is identical.** A re-scanned paper copy gets a different hash. QR-code
-  verification of the stored original handles this case.
-- Verification relies on the off-chain file staying available. IPFS pinning or institutional backups address this.
-
-### Suggested report chapters
-
-1. Introduction (problem, objectives, scope)
-2. Literature survey (the 20 papers reviewed in the base paper, plus the gaps you identified)
-3. System analysis (existing vs proposed system, feasibility, SRS)
-4. System design (architecture, use-case, sequence, activity and class diagrams, contract data model)
-5. Implementation (smart contract, storage, frontend, hashing, QR)
-6. Testing (unit tests, smoke test, tamper tests, test-case table)
-7. Results and discussion (benchmark tables and graphs, comparison with the base paper)
-8. Conclusion and future scope (Merkle batching, Verifiable Credentials, Polygon, mobile app, DigiLocker integration)
+- **Byte-level hashing.** Any change to the file, even a harmless re-save, gives Hash mismatch. The official-record
+  route and the explanation on the page handle this; perceptual or content-based comparison is future work.
+- **The AI check is a rule-based expert system with fuzzy matching**, not a trained model. Its value is in clear
+  reasons; a learned model would need a labelled dataset of genuine and forged certificates.
+- **Key management.** The institution's signing key is in the backend's environment. Production use needs a
+  hardware security module or a cloud key service, and a multi-signature owner for the contract.
+- **Gas on public networks.** About 125,000 gas per issue (see the evaluation results) is cheap on Polygon or a
+  Layer-2 network, but noticeable on the Ethereum mainnet. Batching certificates under a Merkle root would cut this.
+- **OCR accuracy** depends on scan quality. Faculty always review the values, and low-confidence fields are flagged.
+- **Deployment.** For a public network, deploy the contract with `npm run deploy:sepolia` (see
+  `blockchain/.env.example`), point `RPC_URL` and `INSTITUTION_PRIVATE_KEY` at it, and host the API, MySQL and
+  the built frontend (`npm run build`) on a server with HTTPS.

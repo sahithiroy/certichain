@@ -5,6 +5,7 @@ const { query, one } = require("../db");
 const { notFound } = require("../errors");
 const { audit } = require("../services/audit");
 const config = require("../config");
+const shareLinks = require("../services/shareLinks");
 
 const router = express.Router();
 router.use(requireAuth, requireRole("student"));
@@ -39,5 +40,16 @@ router.post("/notifications/:id/read", async (req, res) => {
     [Number(req.params.id), req.user.student_id]);
   res.json({ ok: true });
 });
+
+// ---------- share links (requirement 6.5) ----------
+
+router.get("/share-links", async (req, res) => res.json(await shareLinks.listForStudent(req.user)));
+
+// body: { fields: ["studentName", "course", ...], expiresInDays: 1 | 7 | 30 | 90 | 180 | 365 }
+router.post("/certificates/:certId/share-links", async (req, res) => {
+  res.status(201).json(await shareLinks.create(req.user, req.params.certId, req.body || {}));
+});
+
+router.post("/share-links/:id/cancel", async (req, res) => res.json(await shareLinks.cancel(req.user, req.params.id)));
 
 module.exports = router;

@@ -48,9 +48,9 @@ function textItemsToLines(items) {
     .filter((l) => l.text);
 }
 
-async function pdfLines(buffer) {
+async function openPdf(buffer) {
   const lib = await pdfjs();
-  const task = lib.getDocument({
+  return lib.getDocument({
     data: new Uint8Array(buffer),
     isEvalSupported: false,   // never evaluate code from an uploaded PDF
     disableFontFace: true,
@@ -58,6 +58,26 @@ async function pdfLines(buffer) {
     standardFontDataUrl: STANDARD_FONTS,
     verbosity: 0,
   });
+}
+
+/** Renders page 1 of a PDF to RGBA pixels, e.g. to read the printed QR code back. */
+async function renderFirstPage(buffer, scale = 2) {
+  const task = await openPdf(buffer);
+  const doc = await task.promise;
+  try {
+    const page = await doc.getPage(1);
+    const viewport = page.getViewport({ scale });
+    const { canvas, context } = doc.canvasFactory.create(viewport.width, viewport.height);
+    await page.render({ canvasContext: context, viewport, canvas }).promise;
+    const img = context.getImageData(0, 0, canvas.width, canvas.height);
+    return { data: img.data, width: canvas.width, height: canvas.height };
+  } finally {
+    await task.destroy();
+  }
+}
+
+async function pdfLines(buffer) {
+  const task = await openPdf(buffer);
   const doc = await task.promise;
   try {
     const page = await doc.getPage(1);
@@ -122,4 +142,4 @@ async function shutdown() {
   }
 }
 
-module.exports = { extract, shutdown };
+module.exports = { extract, shutdown, renderFirstPage };

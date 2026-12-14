@@ -1,0 +1,605 @@
+{
+  "generatedAt": "2026-12-13T18:26:57.396Z",
+  "quick": false,
+  "durationS": 109.6,
+  "environment": {
+    "OS": "Windows_NT 10.0.26300",
+    "CPU": "13th Gen Intel(R) Core(TM) i5-1335U (12 threads)",
+    "RAM": "15.7 GB",
+    "Node": "v22.24.0",
+    "MySQL": "8.4.13",
+    "Blockchain": "Hardhat local node"
+  },
+  "genuine": {
+    "n": 30,
+    "validById": 30,
+    "validByPdf": 30,
+    "qrAndHashOk": 30,
+    "byKind": {
+      "pdf": {
+        "n": 20,
+        "valid": 20,
+        "submitMs": {
+          "n": 20,
+          "mean": 91,
+          "p50": 62.3,
+          "p95": 111.7,
+          "max": 512.5
+        },
+        "approveMs": {
+          "n": 20,
+          "mean": 358.6,
+          "p50": 337.6,
+          "p95": 404.2,
+          "max": 733.1
+        },
+        "byIdMs": {
+          "n": 20,
+          "mean": 38,
+          "p50": 36,
+          "p95": 44.3,
+          "max": 53
+        },
+        "byPdfMs": {
+          "n": 20,
+          "mean": 45.6,
+          "p50": 45.7,
+          "p95": 52.2,
+          "max": 52.7
+        }
+      },
+      "png": {
+        "n": 5,
+        "valid": 5,
+        "submitMs": {
+          "n": 5,
+          "mean": 1170.7,
+          "p50": 872.5,
+          "p95": 2452.5,
+          "max": 2452.5
+        },
+        "approveMs": {
+          "n": 5,
+          "mean": 718.1,
+          "p50": 717.9,
+          "p95": 809.1,
+          "max": 809.1
+        },
+        "byIdMs": {
+          "n": 5,
+          "mean": 36.6,
+          "p50": 35.1,
+          "p95": 43.7,
+          "max": 43.7
+        },
+        "byPdfMs": {
+          "n": 5,
+          "mean": 45.2,
+          "p50": 48.5,
+          "p95": 55.2,
+          "max": 55.2
+        }
+      },
+      "jpg": {
+        "n": 5,
+        "valid": 5,
+        "submitMs": {
+          "n": 5,
+          "mean": 836.9,
+          "p50": 883.3,
+          "p95": 979.9,
+          "max": 979.9
+        },
+        "approveMs": {
+          "n": 5,
+          "mean": 349.2,
+          "p50": 330.9,
+          "p95": 437.5,
+          "max": 437.5
+        },
+        "byIdMs": {
+          "n": 5,
+          "mean": 36.7,
+          "p50": 36.7,
+          "p95": 40.2,
+          "max": 40.2
+        },
+        "byPdfMs": {
+          "n": 5,
+          "mean": 40.7,
+          "p50": 41.8,
+          "p95": 44.9,
+          "max": 44.9
+        }
+      }
+    }
+  },
+  "modified": [
+    {
+      "modification": "Unchanged copy (control)",
+      "n": 10,
+      "expected": "valid",
+      "outcomes": {
+        "valid": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 41.2,
+        "p50": 43.7,
+        "p95": 51.1,
+        "max": 51.1
+      },
+      "recordStillValid": 10
+    },
+    {
+      "modification": "One bit flipped",
+      "n": 10,
+      "expected": "hash_mismatch",
+      "outcomes": {
+        "hash_mismatch": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 45.6,
+        "p50": 48,
+        "p95": 64.6,
+        "max": 64.6
+      },
+      "recordStillValid": 10
+    },
+    {
+      "modification": "Visible text added (e.g. grade changed)",
+      "n": 10,
+      "expected": "hash_mismatch",
+      "outcomes": {
+        "hash_mismatch": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 44.6,
+        "p50": 41.6,
+        "p95": 59.7,
+        "max": 59.7
+      },
+      "recordStillValid": 10
+    },
+    {
+      "modification": "Re-saved without changes",
+      "n": 10,
+      "expected": "hash_mismatch",
+      "outcomes": {
+        "hash_mismatch": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 43.8,
+        "p50": 41.9,
+        "p95": 59.7,
+        "max": 59.7
+      },
+      "recordStillValid": 10
+    },
+    {
+      "modification": "Metadata only (title changed)",
+      "n": 10,
+      "expected": "hash_mismatch",
+      "outcomes": {
+        "hash_mismatch": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 42,
+        "p50": 42.8,
+        "p95": 55.8,
+        "max": 55.8
+      },
+      "recordStillValid": 10
+    },
+    {
+      "modification": "Bytes appended after end of file",
+      "n": 10,
+      "expected": "hash_mismatch",
+      "outcomes": {
+        "hash_mismatch": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 37.8,
+        "p50": 35.3,
+        "p95": 47.5,
+        "max": 47.5
+      },
+      "recordStillValid": 10
+    },
+    {
+      "modification": "Extra page added",
+      "n": 10,
+      "expected": "hash_mismatch",
+      "outcomes": {
+        "hash_mismatch": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 41.5,
+        "p50": 43.9,
+        "p95": 48.9,
+        "max": 48.9
+      },
+      "recordStillValid": 10
+    },
+    {
+      "modification": "QR code covered",
+      "n": 10,
+      "expected": "hash_mismatch",
+      "outcomes": {
+        "hash_mismatch": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 42.2,
+        "p50": 41.3,
+        "p95": 59.8,
+        "max": 59.8
+      },
+      "recordStillValid": 10
+    },
+    {
+      "modification": "Truncated (last 1 KB missing)",
+      "n": 10,
+      "expected": "hash_mismatch",
+      "outcomes": {
+        "hash_mismatch": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 47.5,
+        "p50": 46,
+        "p95": 72,
+        "max": 72
+      },
+      "recordStillValid": 10
+    },
+    {
+      "modification": "A different genuine certificate",
+      "n": 10,
+      "expected": "hash_mismatch",
+      "outcomes": {
+        "hash_mismatch": 10
+      },
+      "correct": 10,
+      "verifyMs": {
+        "n": 10,
+        "mean": 39.1,
+        "p50": 34.8,
+        "p95": 46.3,
+        "max": 46.3
+      },
+      "recordStillValid": 10
+    }
+  ],
+  "modifiedDetected": 90,
+  "modifiedTotal": 90,
+  "controlValid": 10,
+  "controlTotal": 10,
+  "large": {
+    "rows": [
+      {
+        "targetMb": 1,
+        "uploadMb": 0.98,
+        "finalMb": 0.99,
+        "pages": 2,
+        "sha256Ms": 1.07,
+        "submitMs": 108.9,
+        "approveMs": 364.9,
+        "downloadMs": 56.9,
+        "verifyPdfMs": 65.9,
+        "genuineResult": "valid",
+        "tamperedResult": "hash_mismatch"
+      },
+      {
+        "targetMb": 4,
+        "uploadMb": 3.92,
+        "finalMb": 3.93,
+        "pages": 4,
+        "sha256Ms": 4.98,
+        "submitMs": 206.4,
+        "approveMs": 444.9,
+        "downloadMs": 94.9,
+        "verifyPdfMs": 132.4,
+        "genuineResult": "valid",
+        "tamperedResult": "hash_mismatch"
+      },
+      {
+        "targetMb": 9,
+        "uploadMb": 8.83,
+        "finalMb": 8.83,
+        "pages": 6,
+        "sha256Ms": 8.96,
+        "submitMs": 269.7,
+        "approveMs": 489.4,
+        "downloadMs": 174.6,
+        "verifyPdfMs": 154.4,
+        "genuineResult": "valid",
+        "tamperedResult": "hash_mismatch"
+      }
+    ],
+    "overLimit": {
+      "sizeMb": 11,
+      "status": 400,
+      "error": "File is too large (max 10 MB)"
+    }
+  },
+  "multiple": {
+    "certificates": 50,
+    "batchStatus": "completed",
+    "succeeded": 50,
+    "failed": [],
+    "uploadMs": 1049,
+    "processingMs": 5176.9,
+    "perCertificateMs": 103.5,
+    "approved": 50,
+    "approveMs": {
+      "n": 50,
+      "mean": 320.4,
+      "p50": 321,
+      "p95": 370,
+      "max": 410.1
+    },
+    "verifiedValid": 50,
+    "load": {
+      "requests": 300,
+      "concurrency": 25,
+      "totalMs": 2492,
+      "perSecond": 120.4,
+      "latencyMs": {
+        "n": 300,
+        "mean": 203.4,
+        "p50": 204.6,
+        "p95": 251.9,
+        "max": 279.9
+      },
+      "allValid": true,
+      "errors": 0
+    }
+  },
+  "status": {
+    "cases": [
+      {
+        "case": "Revoked certificate, checked by QR",
+        "expected": "revoked",
+        "got": "revoked",
+        "pass": true
+      },
+      {
+        "case": "Revoked certificate, original PDF uploaded",
+        "expected": "revoked",
+        "got": "revoked",
+        "pass": true
+      },
+      {
+        "case": "Corrected certificate: old ID",
+        "expected": "superseded",
+        "got": "superseded",
+        "note": "replaced by CERT-30WF-23A6-F4P6-79JB",
+        "pass": true
+      },
+      {
+        "case": "Corrected certificate: new ID",
+        "expected": "valid",
+        "got": "valid",
+        "note": "new ID issued",
+        "pass": true
+      },
+      {
+        "case": "Database record edited directly (marks changed)",
+        "expected": "integrity mismatch detected",
+        "got": "integrity mismatch detected",
+        "note": "details hidden",
+        "pass": true
+      },
+      {
+        "case": "Random well-formed ID that was never issued",
+        "expected": "not_found",
+        "got": "not_found",
+        "pass": true
+      },
+      {
+        "case": "Malformed ID",
+        "expected": "not_found",
+        "got": "not_found",
+        "pass": true
+      }
+    ],
+    "chain": {
+      "transactionsScanned": 85,
+      "transactionsWithPersonalData": 0,
+      "gasPerOperation": {
+        "issueCertificate": {
+          "n": 83,
+          "mean": 125463.3,
+          "p50": 125260,
+          "p95": 125260,
+          "max": 142348
+        },
+        "revokeCertificate": {
+          "n": 1,
+          "mean": 31920,
+          "p50": 31920,
+          "p95": 31920,
+          "max": 31920
+        },
+        "reissueCertificate": {
+          "n": 1,
+          "mean": 157352,
+          "p50": 157352,
+          "p95": 157352,
+          "max": 157352
+        }
+      }
+    }
+  },
+  "suite": {
+    "total": 61,
+    "passed": 61,
+    "failed": 0
+  },
+  "section11": [
+    {
+      "requirement": "Faculty cannot approve their own certificate submission",
+      "tests": [
+        "faculty cannot approve, even their own submission",
+        "enforces role permissions on the server"
+      ],
+      "results": {
+        "faculty cannot approve, even their own submission": true,
+        "enforces role permissions on the server": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "An unapproved certificate cannot be issued",
+      "tests": [
+        "an unapproved certificate is not issued: no ID, not on student dashboard, not verifiable",
+        "rejection requires a reason"
+      ],
+      "results": {
+        "an unapproved certificate is not issued: no ID, not on student dashboard, not verifiable": true,
+        "rejection requires a reason": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "QR is embedded before the final PDF hash is generated",
+      "tests": [
+        "the downloaded PDF contains the QR / ID and its SHA-256 equals the blockchain hash",
+        "works for PNG/JPG scans too (turned into a PDF, then QR, then hash)"
+      ],
+      "experiment": "E1",
+      "results": {
+        "the downloaded PDF contains the QR / ID and its SHA-256 equals the blockchain hash": true,
+        "works for PNG/JPG scans too (turned into a PDF, then QR, then hash)": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "The same original PDF matches and a changed PDF gives a hash mismatch",
+      "tests": [
+        "the same original PDF matches; a changed PDF gives Hash mismatch"
+      ],
+      "experiment": "E2, E3",
+      "results": {
+        "the same original PDF matches; a changed PDF gives Hash mismatch": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "Scanning QR opens public verification without login",
+      "tests": [
+        "QR link opens verification without login and shows only permitted details"
+      ],
+      "experiment": "E1, E4",
+      "results": {
+        "QR link opens verification without login and shows only permitted details": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "A revoked certificate displays Revoked",
+      "tests": [
+        "a revoked certificate displays Revoked (revocation needs a reason)"
+      ],
+      "experiment": "E5",
+      "results": {
+        "a revoked certificate displays Revoked (revocation needs a reason)": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "A corrected certificate receives a new ID and old history remains available",
+      "tests": [
+        "a correction gets a new ID via a different admin, and the old one becomes Superseded with history kept"
+      ],
+      "experiment": "E5",
+      "results": {
+        "a correction gets a new ID via a different admin, and the old one becomes Superseded with history kept": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "OCR results can be corrected before approval",
+      "tests": [
+        "faculty can correct OCR values before submission, and the corrections are recorded",
+        "reads all five fields from a PDF with confidence",
+        "reads a PNG scan with Tesseract OCR"
+      ],
+      "results": {
+        "faculty can correct OCR values before submission, and the corrections are recorded": true,
+        "reads all five fields from a PDF with confidence": true,
+        "reads a PNG scan with Tesseract OCR": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "AI risk results show reasons and do not automatically reject a certificate",
+      "tests": [
+        "flags mismatched details, ID format and unusual dates with reasons",
+        "AI risk never rejects: a high-risk certificate is submitted and an admin can still approve it"
+      ],
+      "results": {
+        "flags mismatched details, ID format and unusual dates with reasons": true,
+        "AI risk never rejects: a high-risk certificate is submitted and an admin can still approve it": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "Bulk upload reports each certificate's status and errors",
+      "tests": [
+        "processes each certificate separately and reports each one's status and errors",
+        "failed items can be retried with corrected details or the missing file"
+      ],
+      "experiment": "E4",
+      "results": {
+        "processes each certificate separately and reports each one's status and errors": true,
+        "failed items can be retried with corrected details or the missing file": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "Students can create and cancel share links",
+      "tests": [
+        "the student chooses the visible details and expiry; the link shows only those",
+        "the student can cancel a link; it then stops working",
+        "an expired link stops working"
+      ],
+      "results": {
+        "the student chooses the visible details and expiry; the link shows only those": true,
+        "the student can cancel a link; it then stops working": true,
+        "an expired link stops working": true
+      },
+      "pass": true
+    },
+    {
+      "requirement": "Admin dashboard totals and verification history are correct",
+      "tests": [
+        "totals match the records",
+        "issuing, verifying and revoking update the totals, the day and the course",
+        "records each verification with its method and result"
+      ],
+      "results": {
+        "totals match the records": true,
+        "issuing, verifying and revoking update the totals, the day and the course": true,
+        "records each verification with its method and result": true
+      },
+      "pass": true
+    }
+  ]
+}

@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "db:init": "node scripts/init-db.js",
+    "evaluate": "node scripts/evaluate.js",
     "create-user": "node scripts/create-user.js",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\""
   },
@@ -35,5 +36,8 @@
   },
   "overrides": {
     "ws": "^8.22.3"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0"
   }
 }

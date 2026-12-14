@@ -3,8 +3,9 @@
 Express + MySQL API for the revised requirements: accounts and roles, faculty submission →
 separate admin approval, final PDF with QR **before** SHA-256 hashing, encrypted file storage,
 blockchain records without personal data, public verification, revocation and reissue,
-OCR data extraction, an advisory AI suspicious-certificate check, bulk upload,
-verification history and audit log.
+OCR data extraction, an advisory AI suspicious-certificate check, bulk upload, student share
+links, an admin dashboard with reports, downloadable verification reports, verification history
+and audit log.
 
 ## Run locally
 
@@ -33,9 +34,9 @@ npm start                   # http://localhost:5000
 cd frontend && npm install && npm run dev   # http://localhost:5173 (proxies /api to the backend)
 ```
 
-Pages: `/verify` (public, also reached by QR), `/login`, `/register`, `/account`, `/student`,
-`/faculty`, and for admins `/admin` (approvals), `/admin/certificates`, `/admin/users`,
-`/admin/history`. Self-registered accounts wait for an admin to activate them under **Users**.
+Pages: `/verify` (public, also reached by QR), `/share/<token>` (public share link), `/login`,
+`/register`, `/account`, `/student`, `/faculty`, and for admins `/admin/dashboard`, `/admin`
+(approvals), `/admin/certificates`, `/admin/users`, `/admin/history`. Self-registered accounts wait for an admin to activate them under **Users**.
 
 The Hardhat node keeps everything in memory. Each time you restart it, deploy the contract again
 and clear the database tables, because old certificates will no longer exist on chain.
@@ -92,6 +93,21 @@ When an admin approves a submission, the backend:
 Nothing modifies the PDF after step 4. Downloads are decrypted, and their hash is checked again before
 they are sent.
 
+## Share links, reports and the dashboard (requirements 6.5, 6.12, 6.14)
+
+- **Share links:** a student picks which details a link shows and an expiry (1 day to 1 year),
+  and can cancel it. Tokens are 192 random bits. The database keeps the token's SHA-256 for
+  lookup and an AES-GCM encrypted copy, so the student can copy the link again; the plain token is
+  never stored. Each opening counts as a view and is logged as a `link` verification.
+- **Verification report:** every check returns a random report token. `GET /api/verify/report/<token>`
+  gives a PDF with the certificate ID, result, verification time, method and a QR code to check
+  again. It contains no personal student details.
+- **Dashboard:** all-time totals (issued, verified, revoked, hash mismatches, pending approval),
+  plus date-wise and course-wise summaries for a period. Days follow `INSTITUTION_TIMEZONE`.
+  CSV reports (`daily`, `courses`, `certificates`, `verifications`, `audit`) take the same
+  filters; cells that could run as spreadsheet formulas are neutralised, and each download is
+  written to the audit log.
+
 ## API
 
 | Method | Path | Who | Purpose |
@@ -107,7 +123,7 @@ they are sent.
 | POST | `/api/faculty/batches` | faculty | multipart `files[]` + optional `manifest` (CSV): bulk upload |
 | GET | `/api/faculty/batches[/:id]` | faculty | batch progress and per-row results |
 | POST | `/api/faculty/batches/:id/items/:itemId/retry` | faculty | corrected fields (+ optional `file`) for a failed row |
-| GET | `/api/admin/certificates?status=&search=` | admin | list / search |
+| GET | `/api/admin/certificates?status=&course=&risk=&from=&to=&search=` | admin | list / search / filter (dates: submitted, local) |
 | GET | `/api/admin/certificates/:id` | admin | details, approval history, files, linked certificates, OCR reading, AI risk |
 | GET | `/api/admin/certificates/:id/file/source\|final` | admin | view uploaded / issued file |
 | POST | `/api/admin/certificates/:id/approve` | admin ≠ submitter | issue (steps above) |
@@ -115,12 +131,20 @@ they are sent.
 | POST | `/api/admin/certificates/:id/revoke` | admin | `{ reason }` required |
 | POST | `/api/admin/certificates/:id/reissue` | admin | corrected fields + `reason` (+ optional `file`) → new submission; a **different** admin approves; old becomes Superseded |
 | GET/POST/PATCH | `/api/admin/users` | admin | list, create, activate/disable accounts |
-| GET | `/api/admin/verification-logs` · `/api/admin/audit-logs` | admin | history |
+| GET | `/api/admin/verification-logs?from=&to=&result=&method=&certId=&course=` | admin | verification history |
+| GET | `/api/admin/audit-logs?from=&to=&action=&userId=` | admin | audit log (`action` is a prefix, e.g. `certificate.`) |
+| GET | `/api/admin/analytics?from=&to=` or `?days=30`, `&course=` | admin | dashboard totals, daily and course summaries |
+| GET | `/api/admin/reports/<kind>.csv` | admin | CSV: `daily`, `courses`, `certificates`, `verifications`, `audit` (same filters) |
+| GET | `/api/admin/courses` | admin | course names for filters |
 | GET | `/api/student/certificates` | student | own issued certificates |
 | GET | `/api/student/certificates/:certId/pdf` | student (owner) | download final PDF |
 | GET | `/api/student/notifications` | student | issued / revoked / reissued notices |
+| POST | `/api/student/certificates/:certId/share-links` | student (owner) | `{ fields: [...], expiresInDays }` → new share link |
+| GET | `/api/student/share-links` · POST `/:id/cancel` | student | own links with state and view count · cancel |
 | GET | `/api/verify/:certId?src=qr\|link` | **public** | official record and status |
-| POST | `/api/verify/pdf` | **public** | multipart `file` (+ optional `certId`): hash comparison |
+| POST | `/api/verify/pdf` | **public** | multipart `file` (+ optional `certId` or `shareToken`): hash comparison |
+| GET | `/api/verify/share/:token` | **public** | open a share link: status + the details the student chose |
+| GET | `/api/verify/report/:token` | **public** | PDF verification report for an earlier check |
 
 Verification results: `valid`, `hash_mismatch`, `revoked`, `superseded`, `not_found`. The public
 response only includes the fields in `PUBLIC_FIELDS`. Student ID and result/marks are hidden by

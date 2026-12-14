@@ -6,6 +6,9 @@ const certs = require("../services/certificates");
 const { query } = require("../db");
 const { badRequest, conflict, notFound } = require("../errors");
 const { audit } = require("../services/audit");
+const analytics = require("../services/analytics");
+const reports = require("../services/reports");
+const time = require("../services/time");
 
 const router = express.Router();
 router.use(requireAuth, requireRole("admin"));
@@ -13,9 +16,10 @@ const id = (req) => Number(req.params.id);
 
 // ---------- certificates ----------
 
+// Search and filters: status, course, risk (latest AI level), from/to (submitted, local dates), search text
 router.get("/certificates", async (req, res) => {
-  const { status, search, limit, offset } = req.query;
-  res.json(await certs.list({ status, search, limit, offset }));
+  const { limit, offset } = req.query;
+  res.json(await certs.list({ ...reports.certificateFilters(req.query), limit, offset }));
 });
 
 router.get("/certificates/:id", async (req, res) => {
@@ -90,17 +94,38 @@ router.patch("/users/:id", async (req, res) => {
 
 // ---------- history (full analytics come in a later phase) ----------
 
-router.get("/verification-logs", async (req, res) => {
-  res.json(await query(
-    `SELECT id, cert_id, method, result, created_at FROM verification_logs
-     ${req.query.certId ? "WHERE cert_id = ?" : ""} ORDER BY id DESC LIMIT 500`,
-    req.query.certId ? [req.query.certId] : []));
+// ---------- history (6.13) ----------
+
+// Filters: from, to (local dates), result, method, certId, course. Latest 500 matches.
+router.get("/verification-logs", async (req, res) => res.json(await reports.verificationLogs(req.query, 500)));
+
+// Filters: from, to, action (prefix, e.g. "certificate."), userId. Latest 500 matches.
+router.get("/audit-logs", async (req, res) => res.json(await reports.auditLogs(req.query, 500)));
+
+// ---------- dashboard and reports (6.12) ----------
+
+// Course names for filter menus
+router.get("/courses", async (_req, res) => {
+  res.json((await query("SELECT DISTINCT course FROM certificates WHERE status <> 'draft' ORDER BY course")).map((r) => r.course));
 });
 
-router.get("/audit-logs", async (req, res) => {
-  res.json(await query(
-    `SELECT a.id, a.action, a.entity_type, a.entity_id, a.details, a.created_at, u.name AS user_name, u.role AS user_role
-     FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 500`));
+// Totals, date-wise and course-wise summaries. from/to: local dates (default last 30 days); course optional.
+router.get("/analytics", async (req, res) => {
+  const { from, to, days, course } = req.query;
+  res.json(await analytics.summary({ from, to, days, course }));
+});
+
+// CSV downloads: daily, courses, certificates, verifications, audit. Takes the same filters as the pages.
+router.get("/reports/:kind.csv", async (req, res) => {
+  const csv = await reports.csvReport(req.params.kind, req.query);
+  await audit(null, {
+    userId: req.user.id, action: "report.downloaded", entityType: "report", entityId: req.params.kind,
+    details: Object.fromEntries(Object.entries(req.query).filter(([, v]) => typeof v === "string" && v).slice(0, 10)),
+  });
+  res.type("text/csv; charset=utf-8")
+    .set("Content-Disposition", `attachment; filename="certichain-${req.params.kind}-${time.today()}.csv"`)
+    .set("Cache-Control", "no-store")
+    .send(csv);
 });
 
 module.exports = router;

@@ -39,6 +39,8 @@ const config = {
   maxUploadBytes: Number(process.env.MAX_UPLOAD_MB || 10) * 1024 * 1024,
   // QR codes point here: `${publicVerifyUrl}/<certId>?src=qr`
   publicVerifyUrl: (process.env.PUBLIC_VERIFY_URL || "http://localhost:5173/verify").replace(/\/+$/, ""),
+  // Student share links: `${publicShareUrl}/<token>`. Defaults to the verify URL with /verify -> /share.
+  publicShareUrl: (process.env.PUBLIC_SHARE_URL || "").replace(/\/+$/, "") || null,
   institutionName: process.env.INSTITUTION_NAME || "Demo College of Engineering",
   // Time zone used for the certificate's issue date (e.g. Asia/Kolkata); defaults to this server's zone
   timeZone: process.env.INSTITUTION_TIMEZONE || Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -60,6 +62,12 @@ const config = {
   publicFields: (process.env.PUBLIC_FIELDS || "studentName,course,academicYear,institution,issueDate")
     .split(",").map((s) => s.trim()).filter(Boolean),
 };
+
+if (!config.publicShareUrl) {
+  config.publicShareUrl = /\/verify$/.test(config.publicVerifyUrl)
+    ? config.publicVerifyUrl.replace(/\/verify$/, "/share")
+    : `${config.publicVerifyUrl}/share`;
+}
 
 if (config.fileKey.length !== 32) throw new Error("FILE_ENCRYPTION_KEY must be 64 hex characters (32 bytes)");
 

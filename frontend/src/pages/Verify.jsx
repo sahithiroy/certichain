@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api } from "../lib/api";
+import { api, downloadFile } from "../lib/api";
 import { Alert, ErrorText, fmtDate, fmtDateTime } from "../components/ui";
 
 const RESULT_UI = {
@@ -103,7 +103,7 @@ function IdForm({ onSubmit }) {
 }
 
 /** Separate, optional upload: compares the file's SHA-256 with the registered original. */
-function PdfCheck({ certId, onResult, title }) {
+export function PdfCheck({ certId, shareToken, onResult, title }) {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -117,7 +117,8 @@ function PdfCheck({ certId, onResult, title }) {
     try {
       const form = new FormData();
       form.append("file", file);
-      if (certId) form.append("certId", certId);
+      if (shareToken) form.append("shareToken", shareToken);
+      else if (certId) form.append("certId", certId);
       onResult(await api("/api/verify/pdf", { method: "POST", form }));
     } catch (err) {
       setError(err);
@@ -143,7 +144,7 @@ function PdfCheck({ certId, onResult, title }) {
   );
 }
 
-function ResultCard({ r }) {
+export function ResultCard({ r }) {
   const ui = RESULT_UI[r.result] || RESULT_UI.not_found;
   return (
     <section className="card result-card" aria-live="polite">
@@ -195,7 +196,35 @@ function ResultCard({ r }) {
           </table>
         </details>
       )}
-      <p className="muted small">Checked {fmtDateTime(r.checkedAt)}</p>
+      <div className="row between report-row">
+        <p className="muted small">Checked {fmtDateTime(r.checkedAt)}</p>
+        {r.reportToken && <ReportButton token={r.reportToken} certId={r.certId} />}
+      </div>
     </section>
+  );
+}
+
+/** Downloads a PDF report of this check: ID, result, time and a QR code to check again (6.14). */
+function ReportButton({ token, certId }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const download = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await downloadFile(`/api/verify/report/${token}`, `verification-report-${certId || "not-found"}.pdf`);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="report-btn">
+      <button type="button" className="btn small secondary" onClick={download} disabled={busy}>
+        {busy ? "Preparing…" : "Download verification report"}
+      </button>
+      {error && <span className="field-error">{error.message}</span>}
+    </div>
   );
 }

@@ -7,3 +7,5 @@ blockchain/typechain-types/
 blockchain/coverage/
 storage-server/uploads/
 mini-blockchain/blockchain.json
+__pycache__/
+*.pyc
