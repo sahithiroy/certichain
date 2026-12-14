@@ -206,7 +206,6 @@ certichain/
 ├── frontend/src/                           React app: pages for each role, public verify and share pages
 ├── evaluation/                             evaluation method and generated results
 ├── docker-compose.yml                      optional MySQL container
-├── storage-server/                         version 1 file server (not used by version 2)
 └── mini-blockchain/                        the base paper's hash-linked JSON chain, kept for comparison
 ```
 
