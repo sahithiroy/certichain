@@ -334,7 +334,7 @@ The full API is listed in [backend/README.md](backend/README.md).
 
 ```bash
 cd blockchain && npx hardhat test     # smart contract: 11 tests
-cd backend    && npm test             # end-to-end API tests: 61 tests (needs MySQL + the Hardhat node; wipes certichain_test)
+cd backend    && npm test             # end-to-end API tests: 63 tests (needs MySQL + the Hardhat node; wipes certichain_test)
 cd backend    && npm run evaluate     # evaluation with genuine, modified, large and multiple certificates
 ```
 
