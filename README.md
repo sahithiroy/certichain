@@ -13,7 +13,7 @@ Based on the paper *"An Efficient Blockchain based approach to educational crede
 
 1. [Features](#1-features)
 2. [What you need](#2-what-you-need)
-3. [Set up and run](#3-set-up-and-run)
+3. [Set up and run (step by step)](#3-set-up-and-run-step-by-step)
 4. [Using the system](#4-using-the-system)
 5. [Tests and evaluation](#5-tests-and-evaluation)
 6. [How it works](#6-how-it-works)
@@ -44,85 +44,264 @@ Based on the paper *"An Efficient Blockchain based approach to educational crede
 
 ## 2. What you need
 
-| Software | Version | Check |
+Install these once. The commands in the last column check that each one works: run them in a terminal
+(Windows: **PowerShell**; macOS/Linux: **Terminal**).
+
+| Software | Version | Where to get it | Check |
+|---|---|---|---|
+| Node.js | **22.13 or later** (choose the "22 LTS" or newer installer) | <https://nodejs.org> | `node -v` prints `v22.x.x` or higher |
+| Git | any | <https://git-scm.com/downloads> | `git --version` |
+| MySQL 8.4 | **either** through Docker (option A, easiest) **or** installed directly (option B) | A: [Docker Desktop](https://www.docker.com/products/docker-desktop/) · B: [MySQL Installer](https://dev.mysql.com/downloads/mysql/) | A: `docker --version` · B: `mysql --version` |
+| A browser | Chrome, Edge or Firefox | | |
+
+> **Node 20 will not work.** The PDF reader used by OCR needs Node 22.13+. If `node -v` shows v20 or
+> older, install Node 22 and open a **new** terminal.
+
+You do **not** need MetaMask, a crypto wallet or an internet blockchain. In development the project runs its
+own local blockchain (Hardhat) and the backend signs transactions with a built-in test key.
+
+## 3. Set up and run (step by step)
+
+The first-time setup takes about 15 minutes. You will end up with **three terminals open**:
+
+| Terminal | Runs | Address |
 |---|---|---|
-| [Node.js](https://nodejs.org) | **22.13 or later** (22 LTS). Node 20 is not supported: the PDF reader used by OCR needs Node 22. | `node -v` |
-| [MySQL](https://dev.mysql.com/downloads/mysql/) | 8.0 or 8.4 | `mysql --version` |
-| Git | any | `git --version` |
-| A browser | Chrome, Edge or Firefox | |
+| 1 | Local blockchain (Hardhat) | http://127.0.0.1:8545 |
+| 2 | Backend API (Express) | http://localhost:5000 |
+| 3 | Website (React + Vite) | http://localhost:5173 |
 
-No wallet, cryptocurrency or internet blockchain is needed: development runs on a local Hardhat chain, and the
-backend signs blockchain transactions with the institution's key. MySQL can also run with
-`docker compose up -d` from this folder if Docker is available.
+Plus MySQL running in the background (Docker or a Windows service).
 
-## 3. Set up and run
-
-### 3.1 Install
+### Step 1: Download the project
 
 ```bash
-git clone <repository-url> certichain
+git clone https://github.com/sahithiroy/certichain.git
 cd certichain
-cd blockchain && npm install && cd ..
-cd backend    && npm install && cd ..
-cd frontend   && npm install && cd ..
 ```
 
-### 3.2 Create the databases
+### Step 2: Install the packages
 
-In MySQL (as root), create a database for the app and one for the tests, and a user for both:
-
-```sql
-CREATE DATABASE certichain      CHARACTER SET utf8mb4;
-CREATE DATABASE certichain_test CHARACTER SET utf8mb4;
-CREATE USER 'certichain'@'localhost' IDENTIFIED BY 'choose-a-password';
-GRANT ALL ON certichain.*      TO 'certichain'@'localhost';
-GRANT ALL ON certichain_test.* TO 'certichain'@'localhost';
-```
-
-### 3.3 Configure the backend
+The project has three parts, each with its own packages. Run these one at a time from the `certichain` folder
+(each takes 1–3 minutes):
 
 ```bash
-cd backend
-cp .env.example .env
+cd blockchain
+npm install
+cd ../backend
+npm install
+cd ../frontend
+npm install
+cd ..
 ```
 
-Edit `backend/.env`:
+Warnings during `npm install` are normal. A line starting with `npm error` is not: see
+[Troubleshooting](#8-troubleshooting).
 
-- `DB_PASSWORD`: the password from 3.2.
-- `DB_SSL_CA`: MySQL 8.4 only accepts passwords over TLS. For a local server, point this at `<mysql data folder>/ca.pem`.
-- `JWT_SECRET` and `FILE_ENCRYPTION_KEY`: generate each with
-  `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
-  **Keep `FILE_ENCRYPTION_KEY` safe: stored certificates cannot be decrypted without it.**
-- `INSTITUTION_NAME`, `INSTITUTION_TIMEZONE` (for example `Asia/Kolkata`) and, optionally, `STUDENT_ID_PATTERN`.
+### Step 3: Start MySQL and create the databases
 
-The other settings have working defaults for local development (see the comments in `.env.example`).
+The project needs two databases: `certichain` (the app's data) and `certichain_test` (used and wiped by the
+automated tests), and a MySQL user `certichain` that can use both. Choose **one** option.
 
-### 3.4 Start everything (three terminals)
+#### Option A: Docker (recommended)
+
+1. Start Docker Desktop and wait until it says it is running.
+2. In the `certichain` folder run:
+
+   ```bash
+   docker compose up -d
+   ```
+
+   This downloads MySQL 8.4 the first time and creates both databases and the user (password
+   `certichain_dev_password`, already filled in `backend/.env.example`).
+3. Wait about 30 seconds, then check it is ready:
+
+   ```bash
+   docker logs certichain-mysql 2>&1 | grep "ready for connections"
+   ```
+
+   (PowerShell: `docker logs certichain-mysql 2>&1 | Select-String "ready for connections"`.) Repeat until a
+   line appears.
+4. Copy MySQL's TLS certificate into the backend folder. MySQL 8.4 only accepts passwords over an encrypted
+   connection, and the backend uses this file to trust it:
+
+   ```bash
+   docker cp certichain-mysql:/var/lib/mysql/ca.pem backend/mysql-ca.pem
+   ```
+
+In Step 4 you will set `DB_SSL_CA=mysql-ca.pem`.
+
+#### Option B: MySQL installed on your computer
+
+1. Install MySQL Server 8.4 (on Windows use the MySQL Installer, "Server only", and remember the **root
+   password** you choose).
+2. Open a MySQL prompt as root: run `mysql -u root -p` in a terminal, or open **MySQL Command Line Client**
+   from the Start menu. Then paste:
+
+   ```sql
+   CREATE DATABASE certichain      CHARACTER SET utf8mb4;
+   CREATE DATABASE certichain_test CHARACTER SET utf8mb4;
+   CREATE USER 'certichain'@'localhost' IDENTIFIED BY 'certichain_dev_password';
+   GRANT ALL ON certichain.*      TO 'certichain'@'localhost';
+   GRANT ALL ON certichain_test.* TO 'certichain'@'localhost';
+   EXIT;
+   ```
+
+   (You may choose a different password; then also change `DB_PASSWORD` in Step 4.)
+3. Find MySQL's certificate file `ca.pem` in its data folder. Usual places:
+   - Windows: `C:/ProgramData/MySQL/MySQL Server 8.4/Data/ca.pem` (`ProgramData` is a hidden folder)
+   - macOS (Homebrew): `/opt/homebrew/var/mysql/ca.pem`
+   - Linux: `/var/lib/mysql/ca.pem`
+
+   In Step 4 you will set `DB_SSL_CA` to that full path (use forward slashes `/`, even on Windows).
+
+### Step 4: Configure the backend (`backend/.env`)
+
+1. Create the settings file from the example:
+
+   ```bash
+   cd backend
+   cp .env.example .env
+   ```
+
+2. Generate two secret keys. Run this command **twice** and copy each output:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+3. Open `backend/.env` in an editor and set:
+
+   | Setting | What to put |
+   |---|---|
+   | `JWT_SECRET` | the first generated key (signs login sessions) |
+   | `FILE_ENCRYPTION_KEY` | the second generated key (encrypts stored certificate PDFs). **Keep it safe: stored certificates cannot be opened without it.** |
+   | `DB_SSL_CA` | Option A: `mysql-ca.pem` · Option B: the full path of `ca.pem` from Step 3 |
+   | `DB_PASSWORD` | leave `certichain_dev_password` unless you chose another password |
+   | `INSTITUTION_NAME` | your college's name (printed on certificates) |
+   | `INSTITUTION_TIMEZONE` | e.g. `Asia/Kolkata` |
+
+   Leave everything else as it is. The defaults (ports, blockchain address, Hardhat test key) work for local
+   development. `.env` is never committed to Git.
+
+4. Go back to the project folder: `cd ..`
+
+### Step 5: Start the local blockchain (Terminal 1)
 
 ```bash
-# Terminal 1: local blockchain (keep it open)
-cd blockchain && npx hardhat node
+cd blockchain
+npx hardhat node
+```
 
-# Terminal 2: deploy the contract, create the tables and the first accounts, start the API
-cd blockchain && npm run deploy:local
+It prints `Started HTTP and WebSocket JSON-RPC server at http://127.0.0.1:8545/` and a list of 20 test
+accounts. **Leave this terminal open.** Closing it stops the blockchain.
+
+### Step 6: Deploy the smart contract (Terminal 2)
+
+Open a **second** terminal in the `certichain` folder:
+
+```bash
+cd blockchain
+npm run deploy:local
+```
+
+Expected output ends with `Wrote address + ABI to backend/contract/CertificateRegistry.json`. The backend reads
+the contract's address from that file.
+
+### Step 7: Create the database tables (Terminal 2)
+
+```bash
 cd ../backend
 npm run db:init
+```
+
+Expected: `Database "certichain" is up to date`. It is safe to run this again at any time.
+
+### Step 8: Create the first accounts (Terminal 2)
+
+Admins and faculty cannot sign themselves up as admins, so create the first accounts from the command line.
+Create **two admins** (the system does not let the same admin both request a correction and approve it), one
+faculty member and one student:
+
+```bash
 npm run create-user -- --role admin   --name "Admin One"   --email admin1@college.edu  --password "change-me-1"
 npm run create-user -- --role admin   --name "Admin Two"   --email admin2@college.edu  --password "change-me-2"
 npm run create-user -- --role faculty --name "Dr. Faculty" --email faculty@college.edu --password "change-me-3"
-npm start                                  # http://localhost:5000
-
-# Terminal 3: the website
-cd frontend && npm run dev                 # open http://localhost:5173
+npm run create-user -- --role student --name "Ravi Kumar"  --email student@college.edu --password "change-me-4" --student-id 21CS045
 ```
 
-Create **two** admins: the admin who requests a correction cannot also approve it. Students can register
-themselves on the website; an admin activates them under **Users**. To create a student directly, add
-`--role student --student-id 21CS045`.
+Each prints `Created active <role> account <email>`. Passwords need at least 8 characters. More students can
+register themselves on the website later; an admin activates them under **Users**.
 
-**Each time you restart the Hardhat node** its chain starts empty, so run `npm run deploy:local` again and
-reset the database (`DROP` and re-create the `certichain` database, then `npm run db:init` and the users).
-Otherwise old certificates in the database no longer exist on chain and verify as Not found.
+### Step 9: Start the backend (Terminal 2)
+
+```bash
+npm start
+```
+
+**Leave it running.** Open <http://localhost:5000/api/health> in the browser: it should show `"ok": true` and
+blockchain details without an `error`.
+
+### Step 10: Start the website (Terminal 3)
+
+Open a **third** terminal in the `certichain` folder:
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open <http://localhost:5173>. The project is running.
+
+### Step 11: Try the whole workflow
+
+1. **Faculty:** log in as `faculty@college.edu`, open **Submit & track**, upload a certificate PDF (or PNG/JPG
+   scan) for student ID `21CS045`. OCR fills the form: check and correct it, run the AI check, and submit.
+2. **Admin:** log out, log in as `admin1@college.edu`, open **Approvals**, review the details, the OCR
+   reading and the AI risk reasons, and **Approve**. The final PDF with the QR is created, hashed and recorded
+   on the blockchain.
+3. **Student:** log in as `student@college.edu`, open **My certificates**, download the PDF and create a
+   share link.
+4. **Employer:** log out and open **Verify** (no login). Enter the certificate ID: **Valid**. Upload the
+   downloaded PDF: **Valid**. Upload any other PDF: **Hash mismatch**. Download the verification report.
+   Scanning the QR on the PDF with a phone opens the same page (the phone must be able to reach your computer;
+   see `PUBLIC_VERIFY_URL` in `.env`).
+5. **Admin:** revoke the certificate and verify again (**Revoked**); or use **Reissue** to correct one, approve
+   the correction as `admin2@college.edu`, and the old certificate shows **Superseded**. See the
+   **Dashboard** and **History** pages.
+
+### Stopping, and starting again next time
+
+Stop the backend, website and blockchain with **Ctrl + C** in each terminal. Docker's MySQL keeps running
+(stop it with `docker compose stop`; start it with `docker compose up -d`).
+
+The local blockchain keeps nothing when it stops, **but the database does**. So each time you start
+`npx hardhat node` again, the certificates in the database no longer exist on the chain and would verify as
+**Not found**. To start fresh each session:
+
+1. Terminal 1: `cd blockchain` → `npx hardhat node`
+2. Terminal 2: empty the app database.
+   - Option A (Docker):
+     ```bash
+     docker exec certichain-mysql mysql -uroot -pcertichain_root_dev -e "DROP DATABASE certichain; CREATE DATABASE certichain CHARACTER SET utf8mb4;"
+     ```
+   - Option B: in `mysql -u root -p` run
+     `DROP DATABASE certichain; CREATE DATABASE certichain CHARACTER SET utf8mb4;`
+3. Terminal 2: `cd blockchain` → `npm run deploy:local` → `cd ../backend` → `npm run db:init` → the four
+   `create-user` commands from Step 8 → `npm start`
+4. Terminal 3: `cd frontend` → `npm run dev`
+
+### Quick reference
+
+| What | Folder | Command |
+|---|---|---|
+| Start MySQL (Docker) | `certichain` | `docker compose up -d` |
+| Start blockchain | `blockchain` | `npx hardhat node` |
+| Deploy contract | `blockchain` | `npm run deploy:local` |
+| Create / upgrade tables | `backend` | `npm run db:init` |
+| Add an account | `backend` | `npm run create-user -- --role ... --name ... --email ... --password ...` |
+| Start backend | `backend` | `npm start` (or `npm run dev` to restart on code changes) |
+| Start website | `frontend` | `npm run dev` |
+| Health check | browser | <http://localhost:5000/api/health> |
 
 ## 4. Using the system
 
@@ -213,10 +392,14 @@ certichain/
 
 | Problem | Fix |
 |---|---|
-| `Missing required environment variable` | Copy `backend/.env.example` to `backend/.env` and fill it in (3.3). |
+| `Missing required environment variable` | Copy `backend/.env.example` to `backend/.env` and fill it in (Step 4). Run backend commands from the `backend` folder. |
 | `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` or `ER_ACCESS_DENIED` from MySQL | Set `DB_SSL_CA` to the server's `ca.pem` (or `DB_SSL=true` for a managed database), and check the user and password. |
 | `Contract file not found` or the health check shows a blockchain error | Start `npx hardhat node`, then `npm run deploy:local`, then restart the backend. |
-| Every certificate verifies as Not found after a restart | The Hardhat chain was reset. Redeploy and reset the database (3.4). |
+| Every certificate verifies as Not found after a restart | The Hardhat chain was reset. Follow "Stopping, and starting again next time" in section 3. |
+| `ENOENT ... ca.pem` | The `DB_SSL_CA` path is wrong. Option A: run the `docker cp` command in Step 3 again. Option B: check the full path, with forward slashes. |
+| `ECONNREFUSED 127.0.0.1:3306` | MySQL is not running: `docker compose up -d` (option A) or start the MySQL service (option B). |
+| `EADDRINUSE` (port 5000, 5173 or 8545 already in use) | That part is already running in another terminal; close the old one first. |
+| `Duplicate entry` from `create-user` | The account already exists; nothing to do. |
 | `Promise.withResolvers is not a function` or OCR fails to start | You are on Node 20. Install Node 22.13 or later. |
 | Times are shifted by several hours | The backend stores UTC; set `INSTITUTION_TIMEZONE` for issue dates and the dashboard. |
 | `Too many requests` | Rate limits protect login and verification; wait 15 minutes, or raise `AUTH_RATE_LIMIT` / `VERIFY_RATE_LIMIT` for testing. |
