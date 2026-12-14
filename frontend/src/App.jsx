@@ -1,95 +1,83 @@
-import { useEffect, useState, useCallback } from "react";
-import { NavLink, Route, Routes } from "react-router-dom";
-import { connectWallet, getReadContract, isDeployed, shortAddr, errorMessage, deploymentInfo } from "./lib/chain";
+import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { RequireRole, useAuth } from "./lib/auth";
+import { Alert } from "./components/ui";
 import Home from "./pages/Home";
-import Issue from "./pages/Issue";
-import Student from "./pages/Student";
 import Verify from "./pages/Verify";
-import Manage from "./pages/Manage";
-import Audit from "./pages/Audit";
+import Shared from "./pages/Shared";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Account from "./pages/Account";
+import Student from "./pages/Student";
+import FacultyHome from "./pages/faculty/FacultyHome";
+import FacultySubmission from "./pages/faculty/FacultySubmission";
+import Approvals from "./pages/admin/Approvals";
+import Certificates from "./pages/admin/Certificates";
+import CertificateReview from "./pages/admin/CertificateReview";
+import Users from "./pages/admin/Users";
+import History from "./pages/admin/History";
+import Dashboard from "./pages/admin/Dashboard";
+
+const NAV = {
+  student: [["/student", "My certificates"]],
+  faculty: [["/faculty", "Submit & track"]],
+  admin: [["/admin/dashboard", "Dashboard"], ["/admin", "Approvals", true], ["/admin/certificates", "Certificates"], ["/admin/users", "Users"], ["/admin/history", "History"]],
+};
 
 export default function App() {
-  const [account, setAccount] = useState(null);
-  const [role, setRole] = useState({ isAdmin: false, isIssuer: false, name: "" });
-  const [walletError, setWalletError] = useState("");
-
-  const loadRole = useCallback(async (addr) => {
-    if (!addr || !isDeployed()) return setRole({ isAdmin: false, isIssuer: false, name: "" });
-    try {
-      const c = getReadContract();
-      const [admin, issuer, name] = await Promise.all([c.admin(), c.isIssuer(addr), c.issuerName(addr)]);
-      setRole({ isAdmin: admin.toLowerCase() === addr.toLowerCase(), isIssuer: issuer, name });
-    } catch (e) {
-      setWalletError(errorMessage(e));
-    }
-  }, []);
-
-  const connect = async () => {
-    setWalletError("");
-    try {
-      const addr = await connectWallet();
-      setAccount(addr);
-      loadRole(addr);
-    } catch (e) {
-      setWalletError(errorMessage(e));
-    }
-  };
-
-  useEffect(() => {
-    if (!window.ethereum) return;
-    window.ethereum.request({ method: "eth_accounts" }).then((accs) => {
-      if (accs[0]) { setAccount(accs[0]); loadRole(accs[0]); }
-    });
-    const onChange = (accs) => { setAccount(accs[0] || null); loadRole(accs[0]); };
-    window.ethereum.on?.("accountsChanged", onChange);
-    return () => window.ethereum.removeListener?.("accountsChanged", onChange);
-  }, [loadRole]);
-
-  const wallet = { account, role, connect, refreshRole: () => loadRole(account) };
+  const { user, logout, expired, clearExpired } = useAuth();
+  const navigate = useNavigate();
 
   return (
     <div className="app">
       <header className="topbar">
-        <NavLink to="/" className="brand">🎓 CertiChain</NavLink>
-        <nav>
+        <NavLink to="/" className="brand">CertiChain</NavLink>
+        <nav aria-label="Main">
           <NavLink to="/verify">Verify</NavLink>
-          <NavLink to="/student">Student</NavLink>
-          <NavLink to="/issue">Issue</NavLink>
-          <NavLink to="/manage">Manage</NavLink>
-          <NavLink to="/audit">Audit log</NavLink>
+          {(NAV[user?.role] || []).map(([to, label, end]) => (
+            <NavLink key={to} to={to} end={end}>{label}</NavLink>
+          ))}
         </nav>
-        <div className="wallet">
-          {account ? (
-            <span className="pill" title={account}>
-              {role.isAdmin ? "Admin" : role.isIssuer ? "Issuer" : "Viewer"} · {shortAddr(account)}
-            </span>
+        <div className="row">
+          {user ? (
+            <>
+              <NavLink to="/account" className="pill" title={user.email}>{user.name} · {user.role}</NavLink>
+              <button className="btn small secondary" onClick={() => { logout(); navigate("/"); }}>Log out</button>
+            </>
           ) : (
-            <button className="btn small" onClick={connect}>Connect MetaMask</button>
+            <NavLink to="/login" className="btn small">Log in</NavLink>
           )}
         </div>
       </header>
 
-      {!isDeployed() && (
-        <div className="banner error">
-          Contract not deployed yet. Run <code>npm run deploy:local</code> in the <code>blockchain</code> folder, then reload.
+      {expired && (
+        <div className="container slim">
+          <Alert kind="warn" onClose={clearExpired}>Your session ended. Please log in again.</Alert>
         </div>
       )}
-      {walletError && <div className="banner error">{walletError}</div>}
 
       <main className="container">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/verify" element={<Verify />} />
-          <Route path="/student" element={<Student />} />
-          <Route path="/issue" element={<Issue wallet={wallet} />} />
-          <Route path="/manage" element={<Manage wallet={wallet} />} />
-          <Route path="/audit" element={<Audit />} />
+          <Route path="/verify/:certId" element={<Verify />} />
+          <Route path="/share/:token" element={<Shared />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/account" element={<RequireRole roles={["student", "faculty", "admin"]}><Account /></RequireRole>} />
+          <Route path="/student" element={<RequireRole roles={["student"]}><Student /></RequireRole>} />
+          <Route path="/faculty" element={<RequireRole roles={["faculty"]}><FacultyHome /></RequireRole>} />
+          <Route path="/faculty/submissions/:id" element={<RequireRole roles={["faculty"]}><FacultySubmission /></RequireRole>} />
+          <Route path="/admin" element={<RequireRole roles={["admin"]}><Approvals /></RequireRole>} />
+          <Route path="/admin/certificates" element={<RequireRole roles={["admin"]}><Certificates /></RequireRole>} />
+          <Route path="/admin/certificates/:id" element={<RequireRole roles={["admin"]}><CertificateReview /></RequireRole>} />
+          <Route path="/admin/users" element={<RequireRole roles={["admin"]}><Users /></RequireRole>} />
+          <Route path="/admin/history" element={<RequireRole roles={["admin"]}><History /></RequireRole>} />
+          <Route path="/admin/dashboard" element={<RequireRole roles={["admin"]}><Dashboard /></RequireRole>} />
+          <Route path="*" element={<div className="card narrow center"><h2>Page not found</h2></div>} />
         </Routes>
       </main>
 
-      <footer className="footer">
-        Network: {deploymentInfo.network} (chain {deploymentInfo.chainId}) · Contract: {shortAddr(deploymentInfo.address) || "—"}
-      </footer>
+      <footer className="footer">CertiChain · Blockchain-based educational certificate verification</footer>
     </div>
   );
 }

@@ -1,0 +1,18 @@
+# Local MySQL for development:  docker compose up -d
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: certichain-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: certichain_root_dev
+      MYSQL_DATABASE: certichain
+      MYSQL_USER: certichain
+      MYSQL_PASSWORD: certichain_dev_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./backend/sql/test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+volumes:
+  mysql-data:
