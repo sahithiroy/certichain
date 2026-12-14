@@ -1,5 +1,5 @@
 // End-to-end tests against a real MySQL database and a local Hardhat blockchain.
-// Prerequisites: MySQL running with a `certichain_test` database, and `npx hardhat node` in blockchain/.
+// Prerequisites: MySQL running (the `certichain_test` database is created if missing), and `npx hardhat node` in blockchain/.
 // Run: npm test   (the test database is wiped and recreated each run)
 const { describe, it, before, after } = require("node:test");
 const assert = require("node:assert/strict");
@@ -23,6 +23,7 @@ Object.assign(process.env, {
   INSTITUTION_TIMEZONE: "Asia/Kolkata",
   PUBLIC_VERIFY_URL: "http://verify.test/verify",
   RPC_URL: process.env.RPC_URL || "http://127.0.0.1:8545",
+  SETUP_CODE: "test-setup-code",
   AUTH_RATE_LIMIT: "10000",
   VERIFY_RATE_LIMIT: "10000",
 });
@@ -82,7 +83,8 @@ async function submitAs(who, fields = ASHA, file, name, mime) {
 // ---------- setup ----------
 
 before(async () => {
-  // Fresh database
+  // Fresh database (created first if it does not exist yet)
+  await require("../src/schema").ensureDatabase();
   const cfg = require("../src/config");
   const admin = await mysql.createConnection({ ...cfg.db, multipleStatements: true });
   const [tables] = await admin.query("SELECT table_name AS t FROM information_schema.tables WHERE table_schema = ?", [cfg.db.database]);
@@ -108,16 +110,24 @@ before(async () => {
     ["asha", "student", "active", "21CS045"], ["ravi", "student", "active", "22EC010"],
     ["pending", "student", "pending", "23ME001"],
   ];
-  const hash = await bcrypt.hash("Password-123", 4);
-  for (const [u, role, status, sid] of users) {
-    await db.query("INSERT INTO users (name, email, password_hash, role, status, student_id) VALUES (?, ?, ?, ?, ?, ?)",
-      [u, `${u}@test.edu`, hash, role, status, sid]);
-  }
-
   const { createApp } = require("../src/app");
   server = createApp().listen(0);
   await new Promise((r) => server.once("listening", r));
   base = `http://127.0.0.1:${server.address().port}`;
+
+  // A new installation: the first admin is created through the website's first-run setup
+  assert.deepEqual((await api("GET", "/api/auth/setup")).data, { needsSetup: true, codeRequired: true });
+  const first = { name: "admin1", email: "admin1@test.edu", password: "Password-123" };
+  assert.equal((await api("POST", "/api/auth/setup", { json: { ...first, setupCode: "wrong" } })).status, 403);
+  const setup = await api("POST", "/api/auth/setup", { json: { ...first, setupCode: "test-setup-code" } });
+  assert.equal(setup.status, 201, "first-run setup");
+  assert.equal(setup.data.user.role, "admin");
+
+  const hash = await bcrypt.hash("Password-123", 4);
+  for (const [u, role, status, sid] of users.slice(1)) {
+    await db.query("INSERT INTO users (name, email, password_hash, role, status, student_id) VALUES (?, ?, ?, ?, ?, ?)",
+      [u, `${u}@test.edu`, hash, role, status, sid]);
+  }
 
   for (const [u] of users.filter((x) => x[2] === "active")) {
     const r = await api("POST", "/api/auth/login", { json: { email: `${u}@test.edu`, password: "Password-123" } });
@@ -138,6 +148,22 @@ after(async () => {
 // ---------- tests ----------
 
 describe("Accounts and permissions", () => {
+  it("first-run setup closes once an admin exists", async () => {
+    assert.equal((await api("GET", "/api/auth/setup")).data.needsSetup, false);
+    const r = await api("POST", "/api/auth/setup", { json: { name: "Intruder", email: "intruder@test.edu", password: "Password-123", setupCode: "test-setup-code" } });
+    assert.equal(r.status, 409);
+    const [[{ n }]] = await db.query("SELECT COUNT(*) AS n FROM users WHERE email = 'intruder@test.edu'");
+    assert.equal(n, 0);
+  });
+
+  it("an admin creates further admin and faculty accounts on the website", async () => {
+    const r = await api("POST", "/api/admin/users", { token: tokens.admin1, json: { role: "faculty", name: "Web Faculty", email: "webfac@test.edu", password: "Password-123" } });
+    assert.equal(r.status, 201);
+    assert.equal((await api("POST", "/api/auth/login", { json: { email: "webfac@test.edu", password: "Password-123" } })).status, 200);
+    // only admins may create accounts
+    assert.equal((await api("POST", "/api/admin/users", { token: tokens.faculty1, json: { role: "admin", name: "X", email: "x2@test.edu", password: "Password-123" } })).status, 403);
+  });
+
   it("rejects wrong passwords and accounts awaiting activation", async () => {
     assert.equal((await api("POST", "/api/auth/login", { json: { email: "asha@test.edu", password: "nope-nope" } })).status, 401);
     const p = await api("POST", "/api/auth/login", { json: { email: "pending@test.edu", password: "Password-123" } });

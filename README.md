@@ -62,7 +62,7 @@ own local blockchain (Hardhat) and the backend signs transactions with a built-i
 
 ## 3. Set up and run (step by step)
 
-The first-time setup takes about 15 minutes. You will end up with **three terminals open**:
+The first-time setup takes about 15 minutes, and you never have to type SQL or create accounts in the terminal. You will end up with **three terminals open**:
 
 | Terminal | Runs | Address |
 |---|---|---|
@@ -97,10 +97,11 @@ cd ..
 Warnings during `npm install` are normal. A line starting with `npm error` is not: see
 [Troubleshooting](#8-troubleshooting).
 
-### Step 3: Start MySQL and create the databases
+### Step 3: Start MySQL
 
-The project needs two databases: `certichain` (the app's data) and `certichain_test` (used and wiped by the
-automated tests), and a MySQL user `certichain` that can use both. Choose **one** option.
+You only need MySQL **running**. You do not create databases, tables or accounts by hand: the backend creates
+the database and its tables itself when it starts (Step 7), and all accounts are created on the website
+(Steps 9 and 10). Choose **one** option.
 
 #### Option A: Docker (recommended)
 
@@ -111,7 +112,7 @@ automated tests), and a MySQL user `certichain` that can use both. Choose **one*
    docker compose up -d
    ```
 
-   This downloads MySQL 8.4 the first time and creates both databases and the user (password
+   The first time, this downloads MySQL 8.4 and prepares a MySQL login for the app (user `certichain`, password
    `certichain_dev_password`, already filled in `backend/.env.example`).
 3. Wait about 30 seconds, then check it is ready:
 
@@ -132,27 +133,16 @@ In Step 4 you will set `DB_SSL_CA=mysql-ca.pem`.
 
 #### Option B: MySQL installed on your computer
 
-1. Install MySQL Server 8.4 (on Windows use the MySQL Installer, "Server only", and remember the **root
-   password** you choose).
-2. Open a MySQL prompt as root: run `mysql -u root -p` in a terminal, or open **MySQL Command Line Client**
-   from the Start menu. Then paste:
-
-   ```sql
-   CREATE DATABASE certichain      CHARACTER SET utf8mb4;
-   CREATE DATABASE certichain_test CHARACTER SET utf8mb4;
-   CREATE USER 'certichain'@'localhost' IDENTIFIED BY 'certichain_dev_password';
-   GRANT ALL ON certichain.*      TO 'certichain'@'localhost';
-   GRANT ALL ON certichain_test.* TO 'certichain'@'localhost';
-   EXIT;
-   ```
-
-   (You may choose a different password; then also change `DB_PASSWORD` in Step 4.)
+1. Install MySQL Server 8.4 (on Windows use the MySQL Installer, "Server only"). Remember the **root
+   password** you choose during installation: the backend will use it.
+2. Make sure MySQL is running (on Windows it runs as the service "MySQL84" and starts automatically).
 3. Find MySQL's certificate file `ca.pem` in its data folder. Usual places:
    - Windows: `C:/ProgramData/MySQL/MySQL Server 8.4/Data/ca.pem` (`ProgramData` is a hidden folder)
    - macOS (Homebrew): `/opt/homebrew/var/mysql/ca.pem`
    - Linux: `/var/lib/mysql/ca.pem`
 
-   In Step 4 you will set `DB_SSL_CA` to that full path (use forward slashes `/`, even on Windows).
+In Step 4 you will set `DB_USER=root`, `DB_PASSWORD` to your root password, and `DB_SSL_CA` to the full path
+of `ca.pem` (use forward slashes `/`, even on Windows).
 
 ### Step 4: Configure the backend (`backend/.env`)
 
@@ -176,9 +166,10 @@ In Step 4 you will set `DB_SSL_CA=mysql-ca.pem`.
    | `JWT_SECRET` | the first generated key (signs login sessions) |
    | `FILE_ENCRYPTION_KEY` | the second generated key (encrypts stored certificate PDFs). **Keep it safe: stored certificates cannot be opened without it.** |
    | `DB_SSL_CA` | Option A: `mysql-ca.pem` · Option B: the full path of `ca.pem` from Step 3 |
-   | `DB_PASSWORD` | leave `certichain_dev_password` unless you chose another password |
+   | `DB_USER`, `DB_PASSWORD` | Option A: leave as they are · Option B: `root` and your MySQL root password |
    | `INSTITUTION_NAME` | your college's name (printed on certificates) |
    | `INSTITUTION_TIMEZONE` | e.g. `Asia/Kolkata` |
+   | `SETUP_CODE` | optional; see Step 9. Leave empty on your own computer. |
 
    Leave everything else as it is. The defaults (ports, blockchain address, Hardhat test key) work for local
    development. `.env` is never committed to Git.
@@ -207,41 +198,30 @@ npm run deploy:local
 Expected output ends with `Wrote address + ABI to backend/contract/CertificateRegistry.json`. The backend reads
 the contract's address from that file.
 
-### Step 7: Create the database tables (Terminal 2)
+### Step 7: Start the backend (Terminal 2)
 
 ```bash
 cd ../backend
-npm run db:init
-```
-
-Expected: `Database "certichain" is up to date`. It is safe to run this again at any time.
-
-### Step 8: Create the first accounts (Terminal 2)
-
-Admins and faculty cannot sign themselves up as admins, so create the first accounts from the command line.
-Create **two admins** (the system does not let the same admin both request a correction and approve it), one
-faculty member and one student:
-
-```bash
-npm run create-user -- --role admin   --name "Admin One"   --email admin1@college.edu  --password "change-me-1"
-npm run create-user -- --role admin   --name "Admin Two"   --email admin2@college.edu  --password "change-me-2"
-npm run create-user -- --role faculty --name "Dr. Faculty" --email faculty@college.edu --password "change-me-3"
-npm run create-user -- --role student --name "Ravi Kumar"  --email student@college.edu --password "change-me-4" --student-id 21CS045
-```
-
-Each prints `Created active <role> account <email>`. Passwords need at least 8 characters. More students can
-register themselves on the website later; an admin activates them under **Users**.
-
-### Step 9: Start the backend (Terminal 2)
-
-```bash
 npm start
 ```
 
-**Leave it running.** Open <http://localhost:5000/api/health> in the browser: it should show `"ok": true` and
-blockchain details without an `error`.
+On its first start the backend creates the database and all its tables, then starts the API:
 
-### Step 10: Start the website (Terminal 3)
+```
+Created database "certichain"
+Applied migration 002_ocr_risk_bulk.sql
+Applied migration 003_share_links_reports.sql
+Database "certichain" is ready
+CertiChain API on http://localhost:5000
+```
+
+(With Docker the database already exists, so the first line is missing.) On later starts it only prints the
+last two lines, and adds any new tables after you update the project. **Leave it running.**
+
+Check it: open <http://localhost:5000/api/health> in the browser. It should show `"ok": true` and blockchain
+details without an `error`.
+
+### Step 8: Start the website (Terminal 3)
 
 Open a **third** terminal in the `certichain` folder:
 
@@ -250,24 +230,55 @@ cd frontend
 npm run dev
 ```
 
-Open <http://localhost:5173>. The project is running.
+Open <http://localhost:5173>.
+
+### Step 9: Create the first admin account (website)
+
+A new installation has no accounts. Click **Log in**: because there is no admin yet, the website opens the
+**Welcome to CertiChain** setup page (you can also go straight to <http://localhost:5173/setup>).
+
+1. Enter your name, email and a password (8 characters or more), for example `admin1@college.edu`.
+2. If you set `SETUP_CODE` in `.env`, type it in the **Setup code** box.
+3. Click **Create administrator account**. You are logged in as the admin and taken to the **Users** page.
+
+This page works **only once**. As soon as an admin exists it closes, so nobody else can make themselves admin.
+If other people can reach your website before you finish this step (for example on a hosted server), set
+`SETUP_CODE` in `.env` first.
+
+### Step 10: Create the other accounts (website)
+
+**Admin and faculty accounts: created by an admin.** On **Users**, use the **Create account** form on the
+right: choose the role, enter the name, email and a temporary password, and click **Create account**. The
+account is active at once. Create:
+
+- a **second admin** (for example `admin2@college.edu`). A correction (reissue) must be approved by a different
+  admin than the one who requested it, so you need two.
+- one or more **faculty** accounts (for example `faculty@college.edu`).
+
+Tell each person their temporary password. They can change it under **Account** after logging in.
+
+**Faculty and students can also sign up themselves.** On the website, **Log in → Create an account**, choose
+Student (with student ID, for example `21CS045`) or Faculty, and register. The account waits for approval: an
+admin opens **Users → Awaiting activation** and clicks **Activate**. (Check that a student ID really belongs
+to that student before activating: an active student can download every certificate issued to that ID.)
+Nobody can sign up as an admin.
 
 ### Step 11: Try the whole workflow
 
-1. **Faculty:** log in as `faculty@college.edu`, open **Submit & track**, upload a certificate PDF (or PNG/JPG
+1. **Faculty:** log in as the faculty account, open **Submit & track**, upload a certificate PDF (or PNG/JPG
    scan) for student ID `21CS045`. OCR fills the form: check and correct it, run the AI check, and submit.
-2. **Admin:** log out, log in as `admin1@college.edu`, open **Approvals**, review the details, the OCR
-   reading and the AI risk reasons, and **Approve**. The final PDF with the QR is created, hashed and recorded
-   on the blockchain.
-3. **Student:** log in as `student@college.edu`, open **My certificates**, download the PDF and create a
-   share link.
+2. **Admin:** log out, log in as the first admin, open **Approvals**, review the details, the OCR reading and
+   the AI risk reasons, and **Approve**. The final PDF with the QR is created, hashed and recorded on the
+   blockchain.
+3. **Student:** log in as the student with ID `21CS045`, open **My certificates**, download the PDF and create
+   a share link.
 4. **Employer:** log out and open **Verify** (no login). Enter the certificate ID: **Valid**. Upload the
    downloaded PDF: **Valid**. Upload any other PDF: **Hash mismatch**. Download the verification report.
    Scanning the QR on the PDF with a phone opens the same page (the phone must be able to reach your computer;
    see `PUBLIC_VERIFY_URL` in `.env`).
 5. **Admin:** revoke the certificate and verify again (**Revoked**); or use **Reissue** to correct one, approve
-   the correction as `admin2@college.edu`, and the old certificate shows **Superseded**. See the
-   **Dashboard** and **History** pages.
+   the correction as the second admin, and the old certificate shows **Superseded**. See the **Dashboard** and
+   **History** pages.
 
 ### Stopping, and starting again next time
 
@@ -279,16 +290,11 @@ The local blockchain keeps nothing when it stops, **but the database does**. So 
 **Not found**. To start fresh each session:
 
 1. Terminal 1: `cd blockchain` → `npx hardhat node`
-2. Terminal 2: empty the app database.
-   - Option A (Docker):
-     ```bash
-     docker exec certichain-mysql mysql -uroot -pcertichain_root_dev -e "DROP DATABASE certichain; CREATE DATABASE certichain CHARACTER SET utf8mb4;"
-     ```
-   - Option B: in `mysql -u root -p` run
-     `DROP DATABASE certichain; CREATE DATABASE certichain CHARACTER SET utf8mb4;`
-3. Terminal 2: `cd blockchain` → `npm run deploy:local` → `cd ../backend` → `npm run db:init` → the four
-   `create-user` commands from Step 8 → `npm start`
+2. Terminal 2: `cd blockchain` → `npm run deploy:local`
+3. Terminal 2: `cd ../backend` → `npm run db:reset -- --yes` (empties the database: all accounts and
+   certificates are deleted) → `npm start` (creates the tables again)
 4. Terminal 3: `cd frontend` → `npm run dev`
+5. Website: create the first admin again (Step 9) and the other accounts (Step 10).
 
 ### Quick reference
 
@@ -297,11 +303,16 @@ The local blockchain keeps nothing when it stops, **but the database does**. So 
 | Start MySQL (Docker) | `certichain` | `docker compose up -d` |
 | Start blockchain | `blockchain` | `npx hardhat node` |
 | Deploy contract | `blockchain` | `npm run deploy:local` |
-| Create / upgrade tables | `backend` | `npm run db:init` |
-| Add an account | `backend` | `npm run create-user -- --role ... --name ... --email ... --password ...` |
-| Start backend | `backend` | `npm start` (or `npm run dev` to restart on code changes) |
+| Start backend (also creates / upgrades the database) | `backend` | `npm start` (or `npm run dev` to restart on code changes) |
 | Start website | `frontend` | `npm run dev` |
+| First admin account | browser | <http://localhost:5173/setup> (only while no admin exists) |
+| Other accounts | browser | admin: **Users → Create account**; everyone else: **Create an account** + admin activates |
+| Empty the database | `backend` | `npm run db:reset -- --yes` |
 | Health check | browser | <http://localhost:5000/api/health> |
+
+For scripts and automation, accounts can still be created from the command line with
+`npm run create-user -- --role admin|faculty|student --name "..." --email ... --password "..." [--student-id ...]`
+in `backend`.
 
 ## 4. Using the system
 
@@ -381,7 +392,7 @@ certichain/
 │   │                                       ocr, fieldParser, risk, bulk, shareLinks, report, analytics, reports
 │   ├── sql/schema.sql · sql/migrations/    MySQL schema and upgrades
 │   ├── test/e2e.test.js                    end-to-end tests
-│   └── scripts/                            init-db, create-user, evaluate
+│   └── scripts/                            init-db, reset-db, create-user, evaluate
 ├── frontend/src/                           React app: pages for each role, public verify and share pages
 ├── evaluation/                             evaluation method and generated results
 ├── docker-compose.yml                      optional MySQL container
@@ -399,7 +410,9 @@ certichain/
 | `ENOENT ... ca.pem` | The `DB_SSL_CA` path is wrong. Option A: run the `docker cp` command in Step 3 again. Option B: check the full path, with forward slashes. |
 | `ECONNREFUSED 127.0.0.1:3306` | MySQL is not running: `docker compose up -d` (option A) or start the MySQL service (option B). |
 | `EADDRINUSE` (port 5000, 5173 or 8545 already in use) | That part is already running in another terminal; close the old one first. |
-| `Duplicate entry` from `create-user` | The account already exists; nothing to do. |
+| The setup page says "Setup is complete" | An admin already exists: log in with it. Lost the password? Run `npm run db:reset -- --yes` in `backend` (deletes everything) and start again. |
+| "Your account is awaiting activation" | An admin must activate the account under **Users → Awaiting activation**. |
+| `ER_DBACCESS_DENIED_ERROR` or `Unknown database` when the backend starts | The MySQL user may not create the database. Option B: use `DB_USER=root`. Option A: run `docker compose up -d` again. |
 | `Promise.withResolvers is not a function` or OCR fails to start | You are on Node 20. Install Node 22.13 or later. |
 | Times are shifted by several hours | The backend stores UTC; set `INSTITUTION_TIMEZONE` for issue dates and the dashboard. |
 | `Too many requests` | Rate limits protect login and verification; wait 15 minutes, or raise `AUTH_RATE_LIMIT` / `VERIFY_RATE_LIMIT` for testing. |

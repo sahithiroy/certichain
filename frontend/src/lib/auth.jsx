@@ -23,8 +23,7 @@ export function AuthProvider({ children }) {
     if (hasToken()) api("/api/auth/me").then((u) => { setUser(u); sessionStorage.setItem(USER_KEY, JSON.stringify(u)); }).catch(() => {});
   }, [logout]);
 
-  const login = async (email, password) => {
-    const { token, user: u } = await api("/api/auth/login", { method: "POST", json: { email, password } });
+  const startSession = ({ token, user: u }) => {
     setToken(token);
     sessionStorage.setItem(USER_KEY, JSON.stringify(u));
     setUser(u);
@@ -32,8 +31,15 @@ export function AuthProvider({ children }) {
     return u;
   };
 
+  const login = async (email, password) =>
+    startSession(await api("/api/auth/login", { method: "POST", json: { email, password } }));
+
+  // First-run setup: creates the first admin account and logs it in
+  const setupAdmin = async (details) =>
+    startSession(await api("/api/auth/setup", { method: "POST", json: details }));
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, expired, clearExpired: () => setExpired(false) }}>
+    <AuthContext.Provider value={{ user, login, setupAdmin, logout, expired, clearExpired: () => setExpired(false) }}>
       {children}
     </AuthContext.Provider>
   );

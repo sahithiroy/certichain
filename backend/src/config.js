@@ -32,6 +32,8 @@ const config = {
     ssl: dbSsl(),
   },
   jwtSecret: required("JWT_SECRET"),
+  // Optional code that must be entered on the website's first-run page to create the first admin
+  setupCode: process.env.SETUP_CODE || "",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "8h",
   // 32-byte key as 64 hex chars, used for AES-256-GCM encryption of stored certificate files
   fileKey: Buffer.from(required("FILE_ENCRYPTION_KEY"), "hex"),

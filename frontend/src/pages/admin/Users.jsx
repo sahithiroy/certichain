@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useLoad } from "../../lib/useLoad";
@@ -6,6 +7,7 @@ import { Alert, Empty, ErrorText, Field, Loading, fmtDateTime } from "../../comp
 
 export default function Users() {
   const { user: me } = useAuth();
+  const welcome = useLocation().state?.welcome;
   const [filter, setFilter] = useState("pending");
   const users = useLoad(() => api(`/api/admin/users${filter ? `?status=${filter}` : ""}`), [filter]);
   const [error, setError] = useState(null);
@@ -23,6 +25,13 @@ export default function Users() {
   return (
     <div className="stack">
       <h1>Users</h1>
+      {welcome && (
+        <Alert kind="success">
+          Your administrator account is ready. Next, create a <strong>second admin</strong> (a correction must be approved
+          by a different admin) and your <strong>faculty</strong> accounts with the form on the right. Students and faculty can
+          also sign up on the Register page; their accounts appear under "Awaiting activation".
+        </Alert>
+      )}
       <div className="two-col wide-left">
         <section className="card">
           <div className="row between">

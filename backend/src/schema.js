@@ -21,4 +21,29 @@ async function applySchema(conn, log = () => {}) {
   }
 }
 
-module.exports = { applySchema };
+/**
+ * Creates the configured database if it does not exist yet, then creates or upgrades its tables.
+ * Runs every time the backend starts, so nobody has to set up tables by hand.
+ * If the MySQL user may not create databases, the database must already exist (e.g. made by Docker).
+ */
+async function ensureDatabase(log = () => {}) {
+  const mysql = require("mysql2/promise");
+  const { database, ...server } = require("./config").db;
+  if (!/^[A-Za-z0-9_$]+$/.test(database)) throw new Error(`Invalid DB_NAME "${database}"`);
+  const conn = await mysql.createConnection({ ...server, multipleStatements: true });
+  try {
+    try {
+      const [r] = await conn.query(`CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4`);
+      if (r.warningStatus === 0) log(`Created database "${database}"`);
+    } catch (err) {
+      // No permission to create databases: fine if it already exists, which USE below checks.
+      if (!["ER_DBACCESS_DENIED_ERROR", "ER_SPECIFIC_ACCESS_DENIED_ERROR"].includes(err.code)) throw err;
+    }
+    await conn.query(`USE \`${database}\``);
+    await applySchema(conn, log);
+  } finally {
+    await conn.end();
+  }
+}
+
+module.exports = { applySchema, ensureDatabase };

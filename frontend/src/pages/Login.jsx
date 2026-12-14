@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../lib/api";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { homeFor, useAuth } from "../lib/auth";
 import { ErrorText } from "../components/ui";
@@ -11,6 +12,12 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  // A new installation has no admin yet: send the visitor to the first-run setup page
+  useEffect(() => {
+    if (user) return;
+    api("/api/auth/setup").then((s) => { if (s.needsSetup) navigate("/setup", { replace: true }); }).catch(() => {});
+  }, [user, navigate]);
 
   if (user) return <Navigate to={homeFor(user.role)} replace />;
 

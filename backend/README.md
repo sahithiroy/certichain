@@ -25,10 +25,7 @@ cd blockchain && npm run deploy:local
 # 4. Backend
 cd backend && npm install
 cp .env.example .env        # then set JWT_SECRET, FILE_ENCRYPTION_KEY, DB_* (and DB_SSL_CA, see below)
-npm run db:init             # create tables and apply sql/migrations (safe to re-run)
-npm run create-user -- --role admin --name "Admin One" --email admin1@college.edu --password "change-me-1"
-npm run create-user -- --role admin --name "Admin Two" --email admin2@college.edu --password "change-me-2"
-npm start                   # http://localhost:5000
+npm start                   # creates the database + tables if needed, then http://localhost:5000
 
 # 5. Frontend (new terminal)
 cd frontend && npm install && npm run dev   # http://localhost:5173 (proxies /api to the backend)
@@ -38,6 +35,12 @@ Pages: `/verify` (public, also reached by QR), `/share/<token>` (public share li
 `/register`, `/account`, `/student`, `/faculty`, and for admins `/admin/dashboard`, `/admin`
 (approvals), `/admin/certificates`, `/admin/users`, `/admin/history`. Self-registered accounts wait for an admin to activate them under **Users**.
 
+**Accounts:** a new installation has no accounts. While no admin exists, the website's login page opens
+`/setup`, which creates the first admin (and needs `SETUP_CODE` if that is set in `.env`); the route closes
+for good once an admin exists. That admin creates further admin and faculty accounts on **Users**; faculty and
+students can also self-register. `npm run create-user` remains for scripts. `npm run db:reset -- --yes` empties
+the database (use it after restarting the Hardhat node).
+
 The Hardhat node keeps everything in memory. Each time you restart it, deploy the contract again
 and clear the database tables, because old certificates will no longer exist on chain.
 
@@ -46,7 +49,7 @@ server's CA certificate (`<mysql datadir>/ca.pem` for a local install), or `DB_S
 managed database whose certificate is publicly trusted.
 
 **Database changes:** `sql/schema.sql` is the base schema; later changes live in
-`sql/migrations/NNN_*.sql`. `npm run db:init` (and the test setup) applies each migration once and
+`sql/migrations/NNN_*.sql`. The backend at start-up (and `npm run db:init`, and the test setup) creates the database if it is missing and applies each migration once and
 records it in `schema_migrations`, so an existing database is upgraded in place.
 
 **Other settings:** `INSTITUTION_TIMEZONE` (issue dates, e.g. `Asia/Kolkata`; timestamps are stored
@@ -113,6 +116,8 @@ they are sent.
 | Method | Path | Who | Purpose |
 |---|---|---|---|
 | POST | `/api/auth/register` | anyone | student/faculty sign-up (account starts **pending**) |
+| GET | `/api/auth/setup` | anyone | `{ needsSetup, codeRequired }`: true while no admin exists |
+| POST | `/api/auth/setup` | anyone, **only while no admin exists** | `{ name, email, password, setupCode? }`: creates the first admin, returns JWT |
 | POST | `/api/auth/login` | anyone | returns JWT |
 | GET | `/api/auth/me` · POST `/api/auth/change-password` | logged in | account |
 | POST | `/api/faculty/certificates` | faculty | multipart: `file` + `studentId, studentName, course, academicYear, result` |

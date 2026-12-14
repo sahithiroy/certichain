@@ -6,6 +6,7 @@ import Verify from "./pages/Verify";
 import Shared from "./pages/Shared";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import Setup from "./pages/Setup";
 import Account from "./pages/Account";
 import Student from "./pages/Student";
 import FacultyHome from "./pages/faculty/FacultyHome";
@@ -63,6 +64,7 @@ export default function App() {
           <Route path="/share/:token" element={<Shared />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/setup" element={<Setup />} />
           <Route path="/account" element={<RequireRole roles={["student", "faculty", "admin"]}><Account /></RequireRole>} />
           <Route path="/student" element={<RequireRole roles={["student"]}><Student /></RequireRole>} />
           <Route path="/faculty" element={<RequireRole roles={["faculty"]}><FacultyHome /></RequireRole>} />
