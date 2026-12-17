@@ -70,6 +70,15 @@ export default function SubmitWizard({ resume, onSubmitted }) {
     }
   };
 
+  // Wrong values (e.g. an academic year that ends before it starts) block the step: highlight the
+  // fields and say what is wrong in a popup, so the faculty member cannot miss it.
+  const fieldError = (err) => {
+    setError(err);
+    setErrors(err.details || {});
+    const msgs = Object.values(err.details || {});
+    if (msgs.length) window.alert(`Please correct before continuing:\n\n${msgs.map((m) => `• ${m}`).join("\n")}`);
+  };
+
   const setField = (k) => (e) => { setFields({ ...fields, [k]: e.target.value }); setRisk(null); };
 
   const check = async () => {
@@ -79,8 +88,7 @@ export default function SubmitWizard({ resume, onSubmitted }) {
     try {
       setRisk(await api(`/api/faculty/certificates/${draft.id}/risk-check`, { method: "POST", json: fields }));
     } catch (err) {
-      setError(err);
-      setErrors(err.details || {});
+      fieldError(err);
     } finally {
       setBusy(null);
     }
@@ -96,8 +104,7 @@ export default function SubmitWizard({ resume, onSubmitted }) {
       setStep("done");
       onSubmitted?.();
     } catch (err) {
-      setError(err);
-      setErrors(err.details || {});
+      fieldError(err);
     } finally {
       setBusy(null);
     }

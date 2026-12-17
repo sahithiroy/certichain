@@ -27,7 +27,13 @@ function validateFields(body) {
     if (!rule.re.test(v)) errors[key] = rule.msg;
     fields[key] = v;
   }
-  if (Object.keys(errors).length) throw badRequest("Please correct the highlighted fields", errors);
+  // Impossible values are refused outright; doubtful ones are left to the advisory AI check
+  const years = !errors.academicYear && require("./risk").parseYears(fields.academicYear);
+  if (years && years.end < years.start)
+    errors.academicYear = `Academic year: the end year (${years.end}) is before the start year (${years.start})`;
+  const messages = Object.values(errors);
+  if (messages.length === 1) throw badRequest(messages[0], errors);
+  if (messages.length) throw badRequest("Please correct the highlighted fields", errors);
   return fields;
 }
 

@@ -145,4 +145,4 @@ async function assess({ fields, ocr, certificateId = null, sourceSha = null, rep
   return { level, reasons };
 }
 
-module.exports = { assess, similarity };
+module.exports = { assess, similarity, parseYears };
