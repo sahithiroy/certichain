@@ -147,68 +147,8 @@ You only need MySQL **running** and its certificate file. Choose **one** option.
    folder). You need this path in Step A6. On macOS (Homebrew) it is `/opt/homebrew/var/mysql/ca.pem`, on
    Linux `/var/lib/mysql/ca.pem`.
 
-**Option A (Docker)**
 
-1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/). It must not run
-   while another MySQL already uses port 3306.
-2. In the `certichain` folder:
-
-   ```powershell
-   cd $HOME\certichain
-   docker compose up -d
-   ```
-
-3. Wait about 30 seconds, then copy MySQL's certificate into the backend folder:
-
-   ```powershell
-   docker cp certichain-mysql:/var/lib/mysql/ca.pem backend/mysql-ca.pem
-   ```
-
-   If it says the file does not exist, wait 30 seconds more and repeat.
-
-#### Step A6: Configure the backend (`backend\.env`)
-
-1. Create the settings file and open it:
-
-   ```powershell
-   cd $HOME\certichain\backend
-   copy .env.example .env
-   notepad .env
-   ```
-
-   (macOS/Linux: `cp .env.example .env` and open it in any editor.)
-
-2. Generate two secret keys. Run each command and copy its output:
-
-   ```powershell
-   node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
-   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-   ```
-
-3. Change these lines in `.env`, then save:
-
-   | Setting | Option B (MySQL installed) | Option A (Docker) |
-   |---|---|---|
-   | `DB_USER` | `root` | leave `certichain` |
-   | `DB_PASSWORD` | your MySQL root password | leave as it is |
-   | `DB_SSL_CA` | `C:/ProgramData/MySQL/MySQL Server 8.4/Data/ca.pem` | `mysql-ca.pem` |
-   | `JWT_SECRET` | the first generated key | the first generated key |
-   | `FILE_ENCRYPTION_KEY` | the second generated key (64 characters) | the second generated key |
-   | `INSTITUTION_NAME` | your college's name **exactly as printed on its certificates** | same |
-   | `STUDENT_ID_PATTERN` | the format of your roll numbers, e.g. `^[0-9]{2}[0-9A-Z]{8}$` for IDs like `20191A0536`; leave empty to skip this check | same |
-
-   - **Never leave `DB_SSL_CA` empty.** MySQL 8.4 only accepts the password over an encrypted connection;
-     without it the backend stops with *"caching_sha2_password ... RSA public key"*. Use forward slashes `/`.
-   - **Keep `FILE_ENCRYPTION_KEY` safe and never change it** once certificates exist: stored PDFs cannot be
-     opened without it.
-   - `.env` holds secrets and is never committed to Git.
-   - Leave everything else as it is. To scan QR codes with a phone, see Part F.
-
-Part A is finished. You do not repeat it.
-
----
-
-### Part B: Start the project (every time)
+### Part : Start the project (every time)
 
 **The order matters: MySQL → blockchain → contract → backend → website.** Use three PowerShell windows. Start
 **each** window with these lines:
