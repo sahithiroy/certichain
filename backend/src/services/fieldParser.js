@@ -146,8 +146,9 @@ function findYear(lines) {
     }
     return null;
   };
-  const from = yearAfter(/\byear\s+of\s+(?:admission|joining|entry)\s*[:\-~.]*\s*((?:19|20)\d{2})\b/i);
-  const to = yearAfter(/\byear\s+of\s+(?:completion|passing|leaving)\s*[:\-~.]*\s*((?:19|20)\d{2})\b/i);
+  // OCR often reads the ":" before the year as "1", "l", "I" or "|" ("Year of Admission 12021")
+  const from = yearAfter(/\byear\s+of\s+(?:admission|joining|entry)\s*[:\-~.]*\s*[1lI|]?((?:19|20)\d{2})\b/i);
+  const to = yearAfter(/\byear\s+of\s+(?:completion|passing|leaving)\s*[:\-~.]*\s*[1lI|]?((?:19|20)\d{2})\b/i);
   if (from && to && Number(to.year) > Number(from.year))
     return { value: `${from.year}-${to.year}`, confidence: Math.min(lineConf(from.line), lineConf(to.line)) };
 

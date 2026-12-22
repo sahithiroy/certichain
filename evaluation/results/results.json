@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-13T18:26:57.396Z",
+  "generatedAt": "2026-12-17T08:59:55.533Z",
   "quick": false,
-  "durationS": 109.6,
+  "durationS": 89.2,
   "environment": {
     "OS": "Windows_NT 10.0.26300",
     "CPU": "13th Gen Intel(R) Core(TM) i5-1335U (12 threads)",
@@ -21,31 +21,31 @@
         "valid": 20,
         "submitMs": {
           "n": 20,
-          "mean": 91,
-          "p50": 62.3,
-          "p95": 111.7,
-          "max": 512.5
+          "mean": 68.8,
+          "p50": 50.7,
+          "p95": 90,
+          "max": 374
         },
         "approveMs": {
           "n": 20,
-          "mean": 358.6,
-          "p50": 337.6,
-          "p95": 404.2,
-          "max": 733.1
+          "mean": 321.9,
+          "p50": 301.9,
+          "p95": 370.7,
+          "max": 624.6
         },
         "byIdMs": {
           "n": 20,
-          "mean": 38,
-          "p50": 36,
-          "p95": 44.3,
-          "max": 53
+          "mean": 37.1,
+          "p50": 36.6,
+          "p95": 42.4,
+          "max": 45.1
         },
         "byPdfMs": {
           "n": 20,
-          "mean": 45.6,
-          "p50": 45.7,
-          "p95": 52.2,
-          "max": 52.7
+          "mean": 40.5,
+          "p50": 42.7,
+          "p95": 52.7,
+          "max": 58.4
         }
       },
       "png": {
@@ -53,31 +53,31 @@
         "valid": 5,
         "submitMs": {
           "n": 5,
-          "mean": 1170.7,
-          "p50": 872.5,
-          "p95": 2452.5,
-          "max": 2452.5
+          "mean": 802.6,
+          "p50": 652.3,
+          "p95": 1527,
+          "max": 1527
         },
         "approveMs": {
           "n": 5,
-          "mean": 718.1,
-          "p50": 717.9,
-          "p95": 809.1,
-          "max": 809.1
+          "mean": 562.9,
+          "p50": 559.2,
+          "p95": 598.9,
+          "max": 598.9
         },
         "byIdMs": {
           "n": 5,
-          "mean": 36.6,
-          "p50": 35.1,
-          "p95": 43.7,
-          "max": 43.7
+          "mean": 35.5,
+          "p50": 36,
+          "p95": 37,
+          "max": 37
         },
         "byPdfMs": {
           "n": 5,
-          "mean": 45.2,
-          "p50": 48.5,
-          "p95": 55.2,
-          "max": 55.2
+          "mean": 39.8,
+          "p50": 40.6,
+          "p95": 46.8,
+          "max": 46.8
         }
       },
       "jpg": {
@@ -85,31 +85,31 @@
         "valid": 5,
         "submitMs": {
           "n": 5,
-          "mean": 836.9,
-          "p50": 883.3,
-          "p95": 979.9,
-          "max": 979.9
+          "mean": 586.1,
+          "p50": 614.1,
+          "p95": 622.6,
+          "max": 622.6
         },
         "approveMs": {
           "n": 5,
-          "mean": 349.2,
-          "p50": 330.9,
-          "p95": 437.5,
-          "max": 437.5
+          "mean": 300.6,
+          "p50": 298.8,
+          "p95": 330.6,
+          "max": 330.6
         },
         "byIdMs": {
           "n": 5,
-          "mean": 36.7,
-          "p50": 36.7,
-          "p95": 40.2,
-          "max": 40.2
+          "mean": 35.7,
+          "p50": 35.1,
+          "p95": 40.7,
+          "max": 40.7
         },
         "byPdfMs": {
           "n": 5,
-          "mean": 40.7,
-          "p50": 41.8,
-          "p95": 44.9,
-          "max": 44.9
+          "mean": 38.5,
+          "p50": 31.4,
+          "p95": 50,
+          "max": 50
         }
       }
     }
@@ -125,10 +125,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 41.2,
-        "p50": 43.7,
-        "p95": 51.1,
-        "max": 51.1
+        "mean": 34.9,
+        "p50": 32.6,
+        "p95": 46.4,
+        "max": 46.4
       },
       "recordStillValid": 10
     },
@@ -142,10 +142,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 45.6,
-        "p50": 48,
-        "p95": 64.6,
-        "max": 64.6
+        "mean": 36.7,
+        "p50": 33.4,
+        "p95": 51.3,
+        "max": 51.3
       },
       "recordStillValid": 10
     },
@@ -159,10 +159,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 44.6,
-        "p50": 41.6,
-        "p95": 59.7,
-        "max": 59.7
+        "mean": 39,
+        "p50": 40.1,
+        "p95": 47.5,
+        "max": 47.5
       },
       "recordStillValid": 10
     },
@@ -176,10 +176,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 43.8,
-        "p50": 41.9,
-        "p95": 59.7,
-        "max": 59.7
+        "mean": 40.7,
+        "p50": 43,
+        "p95": 48,
+        "max": 48
       },
       "recordStillValid": 10
     },
@@ -193,10 +193,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 42,
-        "p50": 42.8,
-        "p95": 55.8,
-        "max": 55.8
+        "mean": 37.5,
+        "p50": 35.4,
+        "p95": 46.2,
+        "max": 46.2
       },
       "recordStillValid": 10
     },
@@ -210,10 +210,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 37.8,
-        "p50": 35.3,
-        "p95": 47.5,
-        "max": 47.5
+        "mean": 35.6,
+        "p50": 31,
+        "p95": 48.4,
+        "max": 48.4
       },
       "recordStillValid": 10
     },
@@ -227,10 +227,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 41.5,
-        "p50": 43.9,
-        "p95": 48.9,
-        "max": 48.9
+        "mean": 39.2,
+        "p50": 39.5,
+        "p95": 62.3,
+        "max": 62.3
       },
       "recordStillValid": 10
     },
@@ -244,10 +244,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 42.2,
-        "p50": 41.3,
-        "p95": 59.8,
-        "max": 59.8
+        "mean": 37.3,
+        "p50": 39.5,
+        "p95": 48.2,
+        "max": 48.2
       },
       "recordStillValid": 10
     },
@@ -261,10 +261,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 47.5,
-        "p50": 46,
-        "p95": 72,
-        "max": 72
+        "mean": 35.2,
+        "p50": 33.4,
+        "p95": 56.1,
+        "max": 56.1
       },
       "recordStillValid": 10
     },
@@ -278,10 +278,10 @@
       "correct": 10,
       "verifyMs": {
         "n": 10,
-        "mean": 39.1,
-        "p50": 34.8,
-        "p95": 46.3,
-        "max": 46.3
+        "mean": 37.3,
+        "p50": 33.8,
+        "p95": 46.8,
+        "max": 46.8
       },
       "recordStillValid": 10
     }
@@ -297,11 +297,11 @@
         "uploadMb": 0.98,
         "finalMb": 0.99,
         "pages": 2,
-        "sha256Ms": 1.07,
-        "submitMs": 108.9,
-        "approveMs": 364.9,
-        "downloadMs": 56.9,
-        "verifyPdfMs": 65.9,
+        "sha256Ms": 0.96,
+        "submitMs": 121.4,
+        "approveMs": 383.6,
+        "downloadMs": 52.5,
+        "verifyPdfMs": 56.8,
         "genuineResult": "valid",
         "tamperedResult": "hash_mismatch"
       },
@@ -310,11 +310,11 @@
         "uploadMb": 3.92,
         "finalMb": 3.93,
         "pages": 4,
-        "sha256Ms": 4.98,
-        "submitMs": 206.4,
-        "approveMs": 444.9,
-        "downloadMs": 94.9,
-        "verifyPdfMs": 132.4,
+        "sha256Ms": 3.23,
+        "submitMs": 136.9,
+        "approveMs": 366.4,
+        "downloadMs": 62.4,
+        "verifyPdfMs": 115.5,
         "genuineResult": "valid",
         "tamperedResult": "hash_mismatch"
       },
@@ -323,11 +323,11 @@
         "uploadMb": 8.83,
         "finalMb": 8.83,
         "pages": 6,
-        "sha256Ms": 8.96,
-        "submitMs": 269.7,
-        "approveMs": 489.4,
-        "downloadMs": 174.6,
-        "verifyPdfMs": 154.4,
+        "sha256Ms": 4.35,
+        "submitMs": 217.4,
+        "approveMs": 465.7,
+        "downloadMs": 186.1,
+        "verifyPdfMs": 143.4,
         "genuineResult": "valid",
         "tamperedResult": "hash_mismatch"
       }
@@ -343,29 +343,29 @@
     "batchStatus": "completed",
     "succeeded": 50,
     "failed": [],
-    "uploadMs": 1049,
-    "processingMs": 5176.9,
-    "perCertificateMs": 103.5,
+    "uploadMs": 924.1,
+    "processingMs": 5334.1,
+    "perCertificateMs": 106.7,
     "approved": 50,
     "approveMs": {
       "n": 50,
-      "mean": 320.4,
-      "p50": 321,
-      "p95": 370,
-      "max": 410.1
+      "mean": 290.1,
+      "p50": 286.2,
+      "p95": 367.6,
+      "max": 379
     },
     "verifiedValid": 50,
     "load": {
       "requests": 300,
       "concurrency": 25,
-      "totalMs": 2492,
-      "perSecond": 120.4,
+      "totalMs": 1836.8,
+      "perSecond": 163.3,
       "latencyMs": {
         "n": 300,
-        "mean": 203.4,
-        "p50": 204.6,
-        "p95": 251.9,
-        "max": 279.9
+        "mean": 149.6,
+        "p50": 144.9,
+        "p95": 196.7,
+        "max": 210.9
       },
       "allValid": true,
       "errors": 0
@@ -389,7 +389,7 @@
         "case": "Corrected certificate: old ID",
         "expected": "superseded",
         "got": "superseded",
-        "note": "replaced by CERT-30WF-23A6-F4P6-79JB",
+        "note": "replaced by CERT-MXR5-J74W-N258-6TB0",
         "pass": true
       },
       {
@@ -425,7 +425,7 @@
       "gasPerOperation": {
         "issueCertificate": {
           "n": 83,
-          "mean": 125463.3,
+          "mean": 125463.4,
           "p50": 125260,
           "p95": 125260,
           "max": 142348
@@ -448,8 +448,8 @@
     }
   },
   "suite": {
-    "total": 61,
-    "passed": 61,
+    "total": 63,
+    "passed": 63,
     "failed": 0
   },
   "section11": [

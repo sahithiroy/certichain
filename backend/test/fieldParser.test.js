@@ -59,3 +59,9 @@ test("labelled fields on separate lines", () => {
   assert.equal(v.academicYear, "2024");
   assert.equal(v.result, "CGPA 9.1");
 });
+
+test("a colon read as '1' before the year is ignored", () => {
+  const v = values(L("Year of Admission 12021", "Year of Completion 12025"));
+  assert.equal(v.academicYear, "2021-2025");
+  assert.equal(values(L("Year of Admission 1999", "Year of Completion 2003")).academicYear, "1999-2003");
+});

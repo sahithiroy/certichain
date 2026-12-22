@@ -1,6 +1,6 @@
 # CertiChain evaluation results
 
-Generated 2026-12-13T18:26:57.396Z by `npm run evaluate`. Every number below was measured in this run; nothing is estimated.
+Generated 2026-12-17T08:59:55.533Z by `npm run evaluate`. Every number below was measured in this run; nothing is estimated.
 
 **Environment:** OS: Windows_NT 10.0.26300 · CPU: 13th Gen Intel(R) Core(TM) i5-1335U (12 threads) · RAM: 15.7 GB · Node: v22.24.0 · MySQL: 8.4.13 · Blockchain: Hardhat local node
 
@@ -16,10 +16,10 @@ Times are in milliseconds and include the full HTTP round trip through the API (
 | Unchanged copies accepted as Valid | 10/10 |
 | Large certificates (up to ~9 MB) issued and verified | 3/3; 11 MB file rejected with HTTP 400 |
 | Bulk batch processed, approved and verified | 50/50 processed, 50 approved, 50 Valid |
-| Concurrent verification (300 requests, 25 at a time) | 120.4 requests/s, 0 errors |
+| Concurrent verification (300 requests, 25 at a time) | 163.3 requests/s, 0 errors |
 | Status and integrity cases as expected | 7/7 |
 | Blockchain transactions containing student names or IDs | 0 of 85 |
-| Automated test suite | 61/61 passed |
+| Automated test suite | 63/63 passed |
 
 ## E1. Genuine certificates
 
@@ -27,9 +27,9 @@ Times are in milliseconds and include the full HTTP round trip through the API (
 
 | Type | n | Submit (OCR + AI check) | Approve (PDF + hash + chain) | Verify by ID | Verify by PDF upload | Valid |
 |---|---|---|---|---|---|---|
-| PDF | 20 | 62.3 / 111.7 / 512.5 | 337.6 / 404.2 / 733.1 | 36 / 44.3 / 53 | 45.7 / 52.2 / 52.7 | 20/20 |
-| PNG | 5 | 872.5 / 2452.5 / 2452.5 | 717.9 / 809.1 / 809.1 | 35.1 / 43.7 / 43.7 | 48.5 / 55.2 / 55.2 | 5/5 |
-| JPG | 5 | 883.3 / 979.9 / 979.9 | 330.9 / 437.5 / 437.5 | 36.7 / 40.2 / 40.2 | 41.8 / 44.9 / 44.9 | 5/5 |
+| PDF | 20 | 50.7 / 90 / 374 | 301.9 / 370.7 / 624.6 | 36.6 / 42.4 / 45.1 | 42.7 / 52.7 / 58.4 | 20/20 |
+| PNG | 5 | 652.3 / 1527 / 1527 | 559.2 / 598.9 / 598.9 | 36 / 37 / 37 | 40.6 / 46.8 / 46.8 | 5/5 |
+| JPG | 5 | 614.1 / 622.6 / 622.6 | 298.8 / 330.6 / 330.6 | 35.1 / 40.7 / 40.7 | 31.4 / 50 / 50 | 5/5 |
 
 ## E2. Modified certificates
 
@@ -37,16 +37,16 @@ The final PDFs of 10 genuine certificates were each changed in 9 ways and upload
 
 | Modification | n | Expected | Outcome | Correct | Verify time | Official record by ID |
 |---|---|---|---|---|---|---|
-| Unchanged copy (control) | 10 | valid | valid: 10 | 10/10 | 43.7 / 51.1 / 51.1 | valid 10/10 |
-| One bit flipped | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 48 / 64.6 / 64.6 | valid 10/10 |
-| Visible text added (e.g. grade changed) | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 41.6 / 59.7 / 59.7 | valid 10/10 |
-| Re-saved without changes | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 41.9 / 59.7 / 59.7 | valid 10/10 |
-| Metadata only (title changed) | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 42.8 / 55.8 / 55.8 | valid 10/10 |
-| Bytes appended after end of file | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 35.3 / 47.5 / 47.5 | valid 10/10 |
-| Extra page added | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 43.9 / 48.9 / 48.9 | valid 10/10 |
-| QR code covered | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 41.3 / 59.8 / 59.8 | valid 10/10 |
-| Truncated (last 1 KB missing) | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 46 / 72 / 72 | valid 10/10 |
-| A different genuine certificate | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 34.8 / 46.3 / 46.3 | valid 10/10 |
+| Unchanged copy (control) | 10 | valid | valid: 10 | 10/10 | 32.6 / 46.4 / 46.4 | valid 10/10 |
+| One bit flipped | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 33.4 / 51.3 / 51.3 | valid 10/10 |
+| Visible text added (e.g. grade changed) | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 40.1 / 47.5 / 47.5 | valid 10/10 |
+| Re-saved without changes | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 43 / 48 / 48 | valid 10/10 |
+| Metadata only (title changed) | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 35.4 / 46.2 / 46.2 | valid 10/10 |
+| Bytes appended after end of file | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 31 / 48.4 / 48.4 | valid 10/10 |
+| Extra page added | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 39.5 / 62.3 / 62.3 | valid 10/10 |
+| QR code covered | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 39.5 / 48.2 / 48.2 | valid 10/10 |
+| Truncated (last 1 KB missing) | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 33.4 / 56.1 / 56.1 | valid 10/10 |
+| A different genuine certificate | 10 | hash_mismatch | hash_mismatch: 10 | 10/10 | 33.8 / 46.8 / 46.8 | valid 10/10 |
 
 Every modification, including a re-save with no visible change, was reported as Hash mismatch. This is the expected behaviour of byte-level hashing; the page explains that a mismatch is not by itself proof of fraud, and the ID lookup still shows the official record for comparison.
 
@@ -54,9 +54,9 @@ Every modification, including a re-save with no visible change, was reported as 
 
 | Target | Upload | Final PDF | Pages | SHA-256 (ms) | Submit (ms) | Approve (ms) | Download (ms) | Verify by PDF (ms) | Genuine | 1 bit changed |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 MB | 0.98 MB | 0.99 MB | 2 | 1.07 | 108.9 | 364.9 | 56.9 | 65.9 | valid | hash_mismatch |
-| 4 MB | 3.92 MB | 3.93 MB | 4 | 4.98 | 206.4 | 444.9 | 94.9 | 132.4 | valid | hash_mismatch |
-| 9 MB | 8.83 MB | 8.83 MB | 6 | 8.96 | 269.7 | 489.4 | 174.6 | 154.4 | valid | hash_mismatch |
+| 1 MB | 0.98 MB | 0.99 MB | 2 | 0.96 | 121.4 | 383.6 | 52.5 | 56.8 | valid | hash_mismatch |
+| 4 MB | 3.92 MB | 3.93 MB | 4 | 3.23 | 136.9 | 366.4 | 62.4 | 115.5 | valid | hash_mismatch |
+| 9 MB | 8.83 MB | 8.83 MB | 6 | 4.35 | 217.4 | 465.7 | 186.1 | 143.4 | valid | hash_mismatch |
 
 An upload of 11 MB (over the 10 MB limit) was refused with HTTP 400: "File is too large (max 10 MB)".
 
@@ -66,12 +66,12 @@ An upload of 11 MB (over the 10 MB limit) was refused with HTTP 400: "File is to
 |---|---|
 | Certificates in one bulk batch (files + CSV) | 50 |
 | Batch result | completed: 50 submitted, 0 failed |
-| Upload request | 1049 ms |
-| Upload to last certificate processed | 5176.9 ms (103.5 ms per certificate) |
-| Admin approval of each certificate (p50 / p95 / max) | 321 / 370 / 410.1 ms |
+| Upload request | 924.1 ms |
+| Upload to last certificate processed | 5334.1 ms (106.7 ms per certificate) |
+| Admin approval of each certificate (p50 / p95 / max) | 286.2 / 367.6 / 379 ms |
 | Certificates verified Valid by QR | 50/50 |
-| Verification load: 300 QR checks, 25 concurrent | 2492 ms total, 120.4 requests/s |
-| Verification latency under load (p50 / p95 / max) | 204.6 / 251.9 / 279.9 ms |
+| Verification load: 300 QR checks, 25 concurrent | 1836.8 ms total, 163.3 requests/s |
+| Verification latency under load (p50 / p95 / max) | 144.9 / 196.7 / 210.9 ms |
 | Errors under load | 0 (all results Valid: yes) |
 
 ## E5. Status, integrity and privacy
@@ -80,7 +80,7 @@ An upload of 11 MB (over the 10 MB limit) was refused with HTTP 400: "File is to
 |---|---|---|---|---|
 | Revoked certificate, checked by QR | revoked | revoked | yes |  |
 | Revoked certificate, original PDF uploaded | revoked | revoked | yes |  |
-| Corrected certificate: old ID | superseded | superseded | yes | replaced by CERT-30WF-23A6-F4P6-79JB |
+| Corrected certificate: old ID | superseded | superseded | yes | replaced by CERT-MXR5-J74W-N258-6TB0 |
 | Corrected certificate: new ID | valid | valid | yes | new ID issued |
 | Database record edited directly (marks changed) | integrity mismatch detected | integrity mismatch detected | yes | details hidden |
 | Random well-formed ID that was never issued | not_found | not_found | yes |  |
@@ -96,7 +96,7 @@ Every one of the 85 transactions sent to the contract was decoded, and its input
 
 ## Section 11 testing requirements
 
-Each requirement is confirmed by the automated tests named here (results from this run: 61/61 passed), and where noted by the experiments above.
+Each requirement is confirmed by the automated tests named here (results from this run: 63/63 passed), and where noted by the experiments above.
 
 | Requirement | Automated tests | Result | Experiment |
 |---|---|---|---|

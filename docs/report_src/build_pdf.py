@@ -1,4 +1,4 @@
-﻿"""Builds CertiChain_Project_Report.pdf from content.py (reportlab)."""
+"""Builds CertiChain_Project_Report.pdf from content.py (reportlab)."""
 import re
 from pathlib import Path
 
@@ -44,7 +44,7 @@ S = {
     "cellh": ParagraphStyle("cellh", fontName="Times-B", fontSize=10.5, leading=13),
     "eq": ParagraphStyle("eq", fontName="Times-I", fontSize=12, leading=18, alignment=TA_CENTER, spaceBefore=2, spaceAfter=8),
     "note": ParagraphStyle("note", fontName="Times-I", fontSize=11, leading=15, textColor=colors.HexColor("#7A4F01")),
-    "code": ParagraphStyle("code", fontName="Mono", fontSize=8.8, leading=11.5),
+    "code": ParagraphStyle("code", fontName="Mono", fontSize=8.3, leading=11),
     "ref": ParagraphStyle("ref", fontName="Times", fontSize=11.5, leading=15, leftIndent=0.9 * cm,
                           firstLineIndent=-0.9 * cm, spaceAfter=6),
     "c": ParagraphStyle("c", fontName="Times", fontSize=12, leading=16, alignment=TA_CENTER, spaceAfter=5),
@@ -55,6 +55,7 @@ S = {
 
 def md(text):
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    text = re.sub(r"`([^`]+)`", r'<font name="Mono" size="10">\1</font>', text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
     return re.sub(r"\*([^*]+)\*", r"<i>\1</i>", text)
 
@@ -176,7 +177,7 @@ def figure(file, caption, frac, key, number):
     w, h = PILImage.open(path).size
     width = TEXT_W * frac
     height = width * h / w
-    max_h = 15 * cm
+    max_h = 19.5 * cm
     if height > max_h:
         width, height = width * max_h / height, max_h
     cap_text = f"Figure {number}  {caption}"

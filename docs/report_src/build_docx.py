@@ -21,10 +21,14 @@ TEXT_WIDTH_CM = 21.0 - 3.5 - 2.5
 
 # ------------------------------------------------------------------ helpers
 def runs(par, text, size=None, bold=False, italic=False, color=None):
-    for part in re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*)", text):
+    for part in re.split(r"(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)", text):
         if not part:
             continue
         b, i = bold, italic
+        if part.startswith("`"):
+            r = par.add_run(part[1:-1])
+            r.font.name = "Consolas"; r.font.size = Pt((size or 12) - 1.5); r.bold = bold
+            continue
         if part.startswith("**"):
             part, b = part[2:-2], True
         elif part.startswith("*"):
@@ -298,7 +302,12 @@ def body(doc):
             fig_n += 1
             p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.keep_with_next = True
-            p.add_run().add_picture(str(FIG / blk[1]), width=Cm(TEXT_WIDTH_CM * blk[3]))
+            from PIL import Image as _I
+            iw, ih = _I.open(FIG / blk[1]).size
+            w_cm = TEXT_WIDTH_CM * blk[3]
+            if w_cm * ih / iw > 21.0:  # keep tall screenshots on one page
+                w_cm = 21.0 * iw / ih
+            p.add_run().add_picture(str(FIG / blk[1]), width=Cm(w_cm))
             doc.add_paragraph(f"Figure {chap}.{fig_n}  {blk[2]}", style="Figure Caption")
         elif kind == "code":
             lines = blk[1].split("\n")
